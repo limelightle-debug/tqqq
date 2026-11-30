@@ -294,6 +294,7 @@ body[data-view="list"] .maphead,body[data-view="weight"] .maphead{display:none} 
         <img class="avatar" src="icons/avatar.png" alt="" width="42" height="42">
         <div style="min-width:0">
           <h1>TQQQ</h1>
+          <div class="status" id="status" data-i18n="loading">読み込み中…</div>
         </div>
       </div>
       <span class="tbtns"><div class="langseg" id="lang" role="group" aria-label="Language"><button type="button" data-lang="ja">JP</button><button type="button" data-lang="en">EN</button></div><button type="button" class="refresh" id="refresh" aria-label="Refresh">↻</button></span>
@@ -311,7 +312,6 @@ body[data-view="list"] .maphead,body[data-view="weight"] .maphead{display:none} 
     </div>
   </div>
 
-  <div class="status" id="status" data-i18n="loading" style="margin:10px 0 -2px">読み込み中…</div>
   <div id="app" hidden>
     <div class="price" id="price" hidden></div>
     <section class="mapbox">
@@ -984,6 +984,6 @@ $("refresh").addEventListener("click",()=>{$("refresh").classList.add("spin");lo
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b)location.href="./"});
 </script>
 <script src="../fear-index/suite.js"></script>
-<script>window.Suite&&Suite.foot(".foot.lab");window.Suite&&Suite.mount({hide:["#app","#views","#periods","#status"],after:"#app"})</script>
+<script>window.Suite&&Suite.foot(".foot.lab");window.Suite&&Suite.mount({hide:["#app","#views","#periods"],after:"#app"})</script>
 </body>
 </html>
