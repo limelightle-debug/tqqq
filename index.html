@@ -37,7 +37,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .brand{display:flex;align-items:center;gap:10px;min-width:0}
 .avatar{width:42px;height:42px;border-radius:10px;flex:none;box-shadow:0 0 0 1px var(--line)}
 h1{margin:0;font-family:var(--f-tick);font-stretch:82%;font-weight:700;font-size:26px;letter-spacing:.02em;line-height:1.1}
-.status{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.status{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:3px;height:38px;overflow:hidden;font-size:12px;line-height:15px;color:var(--muted)}
+.status .pills{display:flex;gap:6px;white-space:nowrap}
 .pill{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--chip);color:var(--ink2)}
 .pill i{width:7px;height:7px;border-radius:50%;background:var(--muted)}
 .pill.open i{background:var(--up)}
@@ -341,7 +342,7 @@ function renderStatus(){
   const d=new Date(D.updatedAt);
   const tm=fmtTime(d,{month:"numeric",day:"numeric",weekday:"short",hour:"2-digit",minute:"2-digit"});
   const open=marketOpen();const age=(Date.now()-d.getTime())/6e4;const stale=open?age>45:age>4*1440;
-  $("status").innerHTML=`<span>${esc(tr("updated",tm))}</span><span class="pill ${open?"open":""}"><i></i>${open?tr("open"):tr("closed")}</span>${stale?`<span class="pill warn">${tr("stale")}</span>`:""}`;
+  $("status").innerHTML=`<span>${esc(tr("updated",tm))}</span><span class="pills"><span class="pill ${open?"open":""}"><i></i>${open?tr("open"):tr("closed")}</span>${stale?`<span class="pill warn">${tr("stale")}</span>`:""}</span>`;
 }
 function renderPrice(){
   const last=DAYS[DAYS.length-1];const qt=(D.quotes&&D.quotes.TQQQ)||{};
@@ -677,7 +678,7 @@ async function liveQuotes(d){
 }
 // When a newer version of the app is published, reload to pick it up (the version is the
 // service worker's cache name; bump both together).
-const APP_VER="tqqq-v29";
+const APP_VER="tqqq-v30";
 async function newerApp(){
   try{const t=await(await fetch("sw.js?ts="+Date.now(),{cache:"no-store"})).text();const m=t.match(/CACHE = "([^"]+)"/);
     // at most one reload per new version, in case the page itself is still served from a cache
