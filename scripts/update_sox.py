@@ -211,8 +211,9 @@ def update_index_daily(index):
 
 
 
-SOXX_CSV = ("https://www.ishares.com/us/products/239705/ishares-semiconductor-etf/1467271812596.ajax"
-            "?fileType=csv&fileName=SOXX_holdings&dataType=fund")
+SOXX_CSVS = [f"https://www.ishares.com/us/products/239705/{slug}/1467271812596.ajax"
+             "?fileType=csv&fileName=SOXX_holdings&dataType=fund"
+             for slug in ("ishares-phlx-semiconductor-etf", "ishares-semiconductor-etf")]
 SOXL_CSV = "https://www.direxion.com/holdings/SOXL.csv"
 
 
@@ -237,8 +238,15 @@ def fetch_holdings():
     """Index weights and names from iShares SOXX's holdings (Direxion SOXL's as the fallback), equities only,
     rescaled to sum to 100. Tickers are the US listings (ADRs such as TSM and ASML as listed in the funds)."""
     w, names, asof, src = {}, {}, None, None
-    try:
-        r = get(SOXX_CSV, headers={"User-Agent": UA, "Accept": "text/csv,*/*"})
+    for url in SOXX_CSVS:
+        if len(w) >= MIN_STOCKS:
+            break
+        w, names = {}, {}
+        try:
+            r = get(url, headers={"User-Agent": UA, "Accept": "text/csv,*/*"})
+        except Exception as e:  # noqa: BLE001
+            print(f"warning: SOXX holdings: {e}", file=sys.stderr)
+            continue
         text = r.content.decode("utf-8-sig", errors="replace")
         m = re.search(r'Fund Holdings as of,"?([A-Za-z]{3} \d{1,2}, \d{4})', text)
         if m:
@@ -250,9 +258,10 @@ def fetch_holdings():
             w[t] = w.get(t, 0.0) + pct
             names.setdefault(t, (row.get("Name") or t).strip().title())
         src = "iShares SOXX"
-    except Exception as e:  # noqa: BLE001
-        print(f"warning: SOXX holdings: {e}", file=sys.stderr)
+        if len(w) < MIN_STOCKS:
+            print(f"warning: SOXX holdings: {len(w)} stocks from {r.url[:90]}: {text[:160]!r}", file=sys.stderr)
     if len(w) < MIN_STOCKS:
+        asof = None
         w, names = {}, {}
         try:
             text = get(SOXL_CSV, headers={"User-Agent": UA, "Accept": "text/csv,*/*"}).content.decode("utf-8-sig", errors="replace")
@@ -463,7 +472,7 @@ def main():
     kept = json.loads(SEED.read_text(encoding="utf-8")) if SEED.exists() else {}
     now = datetime.now(NY)
     weights, names = old.get("weights"), {}
-    if not weights or weights.get("fetched") != str(now.date()):
+    if not weights or weights.get("fetched") != str(now.date()) or weights.get("source") != "iShares SOXX":
         try:
             weights, names = fetch_holdings()
             weights["fetched"] = str(now.date())

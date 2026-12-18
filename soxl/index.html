@@ -150,7 +150,7 @@ tr.hl td{background:var(--chip)}
       <span class="tbtns"><div class="langseg" id="lang" role="group" aria-label="Language"><button type="button" data-lang="ja">JP</button><button type="button" data-lang="en">EN</button></div><button type="button" class="refresh" id="refresh" aria-label="Refresh">↻</button></span>
     </div>
     <div class="controls">
-      <div class="seg" id="tabs" role="group"><button type="button" aria-pressed="true">SOXL</button><button type="button" data-ndx>SEMICONDUCTOR</button></div>
+      <div class="seg" id="tabs" role="group"><button type="button" aria-pressed="true">SOXL</button><button type="button" data-ndx>SOX</button></div>
       <div class="seg" id="tview" role="group" aria-label="表示">
         <button type="button" data-tab="chart" data-i18n="tabChart">チャート</button>
         <button type="button" data-tab="dist" data-i18n="tabDist">分布</button>
@@ -679,7 +679,7 @@ async function liveQuotes(d){
 }
 // When a newer version of the app is published, reload to pick it up (the version is the
 // service worker's cache name; bump both together).
-const APP_VER="soxl-v1";
+const APP_VER="soxl-v2";
 async function newerApp(){
   try{const t=await(await fetch("sw.js?ts="+Date.now(),{cache:"no-store"})).text();const m=t.match(/CACHE = "([^"]+)"/);
     // at most one reload per new version, in case the page itself is still served from a cache

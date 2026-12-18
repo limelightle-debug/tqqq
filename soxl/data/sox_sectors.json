@@ -210,5 +210,13 @@
 "WOLF": {
 "sec": "Analog & Power",
 "ind": "Silicon carbide"
+},
+"SKHY": {
+"sec": "Memory",
+"ind": "DRAM & HBM"
+},
+"CBRS": {
+"sec": "Compute & AI",
+"ind": "AI chips"
 }
 }
