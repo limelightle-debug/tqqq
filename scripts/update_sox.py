@@ -253,8 +253,11 @@ def soxq_holdings():
         except Exception as e:  # noqa: BLE001
             last = f"{url.split('?')[1]}: {e}"
         j = None
-    if j is None:
-        raise RuntimeError(last)
+    if j is None:  # the holdings file Invesco's site offers for download
+        try:
+            return soxq_csv()
+        except Exception as e:  # noqa: BLE001
+            raise RuntimeError(f"{last}; CSV: {e}") from e
     w, names = {}, {}
     for h in j.get("holdings", []):
         pct, t = h.get("percentageOfTotalNetAssets"), h.get("ticker")
@@ -266,6 +269,36 @@ def soxq_holdings():
         w[t] = w.get(t, 0.0) + pct
         names.setdefault(t, h.get("issuerName") or t)
     return w, names, j.get("effectiveDate")
+
+
+SOXQ_CSV = ("https://www.invesco.com/us/financial-products/etfs/holdings/main/holdings/0"
+            "?audienceType=Investor&action=download&ticker=SOXQ")
+
+
+def soxq_csv():
+    """SOXQ's holdings as the CSV file from invesco.com (columns such as Holding Ticker, Weight, Name, Date)."""
+    text = get(SOXQ_CSV, headers={"User-Agent": UA, "Accept": "text/csv,*/*"}).content.decode("utf-8-sig", errors="replace")
+    rows = _csv_rows(text, "Holding Ticker")
+    w, names, asof = {}, {}, None
+    for row in rows:
+        row = {(k or "").strip(): (v or "").strip() for k, v in row.items()}
+        t = row.get("Holding Ticker", "").upper()
+        pct = _pct(row.get("Weight") or row.get("Weight (%)") or "")
+        if not t or pct is None or pct <= 0 or not re.fullmatch(r"[A-Z.]{1,6}", t):
+            continue
+        w[t] = w.get(t, 0.0) + pct
+        names.setdefault(t, row.get("Name") or t)
+        d = row.get("Date")
+        if d and not asof:
+            for fmt in ("%m/%d/%Y", "%Y-%m-%d"):
+                try:
+                    asof = datetime.strptime(d, fmt).strftime("%Y-%m-%d")
+                    break
+                except ValueError:
+                    pass
+    if not w:
+        raise RuntimeError(f"no rows: {text[:160]!r}")
+    return w, names, asof
 
 
 def fetch_holdings():

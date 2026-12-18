@@ -18,6 +18,8 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from cnbc import cnbc_quote
+
 DATA = Path(__file__).resolve().parent.parent / "soxl" / "data"
 OUT = DATA / "soxl.json"
 STATUS = DATA / "status.json"
@@ -46,11 +48,13 @@ def num(s):
 
 def get_json(url):
     last = None
-    for attempt in range(4):
+    if NASDAQ_DOWN:
+        raise RuntimeError("Nasdaq.com skipped this run (it did not answer)")
+    for attempt in range(2):
         if attempt:
-            time.sleep(5 * attempt)
+            time.sleep(5)
         try:
-            r = session.get(url, timeout=30)
+            r = session.get(url, timeout=15)
             if r.status_code == 200:
                 return r.json()
             last = f"HTTP {r.status_code}: {r.text[:120]!r}"
@@ -199,7 +203,7 @@ def recent_daily(symbol):
         except RuntimeError as e:
             print(f"warning: {e}; using CNBC", file=sys.stderr)
             NASDAQ_DOWN = True
-    return cnbc_bars(symbol, datetime.now(NY).date() - timedelta(days=3700))
+    return cnbc_bars(symbol, datetime.now(NY).date() - timedelta(days=60))
 
 
 def full_daily(symbol):
@@ -371,8 +375,8 @@ def update():
             for d, o, h, l, c in rows:
                 closes[s][d] = c
         try:
-            quotes[s] = None if NASDAQ_DOWN else nasdaq_quote(s)
-        except RuntimeError as e:
+            quotes[s] = cnbc_quote(s) if NASDAQ_DOWN else nasdaq_quote(s)
+        except (RuntimeError, requests.RequestException, KeyError, ValueError) as e:
             print(f"warning: quote {s}: {e}", file=sys.stderr)
             quotes[s] = None
         if quotes[s] is None:  # outside the regular session: the last daily close

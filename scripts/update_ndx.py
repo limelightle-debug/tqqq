@@ -16,6 +16,8 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from cnbc import cnbc_quote, cnbc_range
+
 DATA = Path(__file__).resolve().parent.parent / "data"
 OUT, RANKS, INDEX_DAILY, HIST, SEED = (DATA / f for f in ("ndx.json", "rank_history.json", "ndx_daily.json",
                                                           "ndx_hist.json", "ndx_sectors.json"))
@@ -66,16 +68,35 @@ def regular_session(stamp):
     return 9 * 60 + 30 <= t <= 16 * 60
 
 
+NASDAQ_DOWN = False  # set when Nasdaq.com does not answer; the rest of the run then uses CNBC
+
+
+def nasdaq_get(url):
+    global NASDAQ_DOWN
+    if NASDAQ_DOWN:
+        raise RuntimeError("Nasdaq.com skipped this run (it did not answer)")
+    try:
+        r = requests.get(url, headers=NASDAQ_HEADERS, timeout=12)
+        r.raise_for_status()
+        return r.json().get("data") or {}
+    except (requests.RequestException, ValueError) as e:
+        NASDAQ_DOWN = True
+        print(f"warning: Nasdaq.com: {type(e).__name__}: {e}; using CNBC from now on"[:240], file=sys.stderr)
+        raise RuntimeError(f"Nasdaq.com: {type(e).__name__}") from e
+
+
 def nasdaq_json(path, query=""):
-    r = requests.get(f"https://api.nasdaq.com/api/quote/NDX/{path}?assetclass=index{query}",
-                     headers=NASDAQ_HEADERS, timeout=30)
-    r.raise_for_status()
-    return r.json().get("data") or {}
+    return nasdaq_get(f"https://api.nasdaq.com/api/quote/NDX/{path}?assetclass=index{query}")
 
 
 def fetch_index():
-    """The Nasdaq-100 index level from Nasdaq.com: price, previous close and the day's high and low."""
-    info = nasdaq_json("info")
+    """The Nasdaq-100 index level from Nasdaq.com: price, previous close and the day's high and low
+    (CNBC's quote when Nasdaq.com does not answer)."""
+    try:
+        info = nasdaq_json("info")
+    except RuntimeError:
+        q = cnbc_quote(".NDX")
+        return {k: (round(v, 2) if isinstance(v, float) else v) for k, v in q.items()}
     p = None
     for key in ("primaryData", "secondaryData"):
         c = info.get(key) or {}
@@ -102,7 +123,7 @@ def fetch_index():
         pc = vals.get("previousclose")
         if pc:
             q["prev"] = round(num(pc), 2)
-    except (requests.RequestException, ValueError) as e:
+    except (RuntimeError, ValueError) as e:
         print(f"warning: index summary: {e}", file=sys.stderr)
     return q
 
@@ -126,8 +147,14 @@ def update_index_daily(index):
     fetched = store.get("fetchedAt")
     if not rows or not fetched or (now - datetime.fromisoformat(fetched)).total_seconds() > 1800:
         today = datetime.now(ZoneInfo("America/New_York")).date()
-        j = nasdaq_json("historical", f"&fromdate={today.replace(year=today.year - 10)}&todate={today}&limit=10000")
         got = 0
+        try:
+            j = nasdaq_json("historical", f"&fromdate={today.replace(year=today.year - 10)}&todate={today}&limit=10000")
+        except RuntimeError:  # CNBC's bars for the last two months (added to the kept history)
+            j = {}
+            for d, o, h, l, c in cnbc_range(".NDX", datetime.now(NY) - timedelta(days=60)):
+                rows[d] = [round(o, 2), round(h, 2), round(l, 2), round(c, 2)]
+                got += 1
         for r in ((j.get("tradesTable") or {}).get("rows") or []):
             try:
                 mo, d, y = r["date"].split("/")
@@ -137,7 +164,7 @@ def update_index_daily(index):
                 got += 1
             except (KeyError, ValueError):
                 continue
-        print(f"index history: {got} days from Nasdaq.com")
+        print(f"index history: {got} days from {'CNBC' if NASDAQ_DOWN else 'Nasdaq.com'}")
         if not got and not rows:
             raise RuntimeError(f"no index history rows; keys: {sorted(j)[:8]}")
         fetched = now.strftime("%Y-%m-%dT%H:%M:%S+00:00")
@@ -237,14 +264,25 @@ def nasdaq_quote(t):
 
 
 def nasdaq_stock(t, path, query=""):
-    r = requests.get(f"https://api.nasdaq.com/api/quote/{t}/{path}?assetclass=stocks{query}",
-                     headers=NASDAQ_HEADERS, timeout=30)
-    r.raise_for_status()
-    return r.json().get("data") or {}
+    return nasdaq_get(f"https://api.nasdaq.com/api/quote/{t}/{path}?assetclass=stocks{query}")
 
 
 def stock_closes(t, today):
-    """About 14 months of a stock's daily closes from Nasdaq.com: {yyyymmdd: close}."""
+    """About 14 months of a stock's daily closes from Nasdaq.com (CNBC's when it does not answer): {yyyymmdd: close}."""
+    if NASDAQ_DOWN:
+        rows = {d: round(c, 4) for d, o, h, l, c in cnbc_range(t, datetime.now(NY) - timedelta(days=430))}
+        if len(rows) < 30:
+            raise RuntimeError(f"{t}: only {len(rows)} closes from CNBC")
+        return rows
+    try:
+        return nasdaq_closes(t, today)
+    except RuntimeError:
+        if not NASDAQ_DOWN:
+            raise
+        return stock_closes(t, today)
+
+
+def nasdaq_closes(t, today):
     j = nasdaq_stock(t, "historical", f"&fromdate={today - timedelta(days=430)}&todate={today}&limit=400")
     rows = {}
     for r in ((j.get("tradesTable") or {}).get("rows") or []):
@@ -314,6 +352,8 @@ def perf_of(closes, q):
 def sector_of(t, kept):
     if t in kept:
         return kept[t]
+    if NASDAQ_DOWN:
+        return {"sec": "", "ind": ""}
     try:
         s = nasdaq_stock(t, "summary").get("summaryData") or {}
         return {"sec": (s.get("Sector") or {}).get("value") or "", "ind": (s.get("Industry") or {}).get("value") or ""}
@@ -375,6 +415,8 @@ def main():
     tickers = sorted(weights["w"])
     quotes = fetch_quotes(tickers)
     for t in [t for t in tickers if t not in quotes or not quotes[t]["cap"]]:
+        if NASDAQ_DOWN:
+            break
         try:
             quotes[t] = nasdaq_quote(t)
         except Exception as e:  # noqa: BLE001

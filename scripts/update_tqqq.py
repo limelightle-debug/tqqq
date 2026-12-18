@@ -17,6 +17,8 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from cnbc import cnbc_quote, cnbc_range
+
 DATA = Path(__file__).resolve().parent.parent / "data"
 OUT = DATA / "tqqq.json"
 STATUS = DATA / "status.json"
@@ -45,11 +47,13 @@ def num(s):
 
 def get_json(url):
     last = None
-    for attempt in range(4):
+    if NASDAQ_DOWN:
+        raise RuntimeError("Nasdaq.com skipped this run (it did not answer)")
+    for attempt in range(2):
         if attempt:
-            time.sleep(5 * attempt)
+            time.sleep(5)
         try:
-            r = session.get(url, timeout=30)
+            r = session.get(url, timeout=15)
             if r.status_code == 200:
                 return r.json()
             last = f"HTTP {r.status_code}: {r.text[:120]!r}"
@@ -57,6 +61,32 @@ def get_json(url):
             last = f"{type(e).__name__}: {e}"
         print(f"{url.split('?')[0]}: {last}")
     raise RuntimeError(f"{url.split('?')[0]}: {last}")
+
+
+NASDAQ_DOWN = False
+
+
+def recent_daily(symbol):
+    """Daily bars from Nasdaq.com (about ten years). When it does not answer, the rest of the run uses CNBC's
+    chart service for the last two months (enough to add the new days to the kept history)."""
+    global NASDAQ_DOWN
+    if not NASDAQ_DOWN:
+        try:
+            return nasdaq_daily(symbol)
+        except RuntimeError as e:
+            print(f"warning: {e}; using CNBC from now on", file=sys.stderr)
+            NASDAQ_DOWN = True
+    return cnbc_range(symbol, datetime.now(NY) - timedelta(days=60))
+
+
+def latest_quote(symbol):
+    """Nasdaq.com's regular-session quote, or CNBC's when Nasdaq.com does not answer."""
+    if not NASDAQ_DOWN:
+        try:
+            return nasdaq_quote(symbol)
+        except RuntimeError as e:
+            print(f"warning: quote {symbol}: {e}", file=sys.stderr)
+    return cnbc_quote(symbol)
 
 
 def nasdaq_daily(symbol):
@@ -183,7 +213,7 @@ def update():
 
     quotes, last_hist = {}, {}
     for s in SYMBOLS:
-        rows = nasdaq_daily(s)
+        rows = recent_daily(s)
         last_hist[s] = rows[-1][0]
         time.sleep(1)
         if s == "TQQQ":
@@ -212,8 +242,8 @@ def update():
             for d, o, h, l, c in rows:
                 closes[s][d] = c
         try:
-            quotes[s] = nasdaq_quote(s)
-        except RuntimeError as e:
+            quotes[s] = latest_quote(s)
+        except (RuntimeError, requests.RequestException, KeyError, ValueError) as e:
             print(f"warning: quote {s}: {e}", file=sys.stderr)
             quotes[s] = None
         if quotes[s] is None:  # outside the regular session: the last daily close
