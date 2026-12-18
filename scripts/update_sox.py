@@ -234,15 +234,27 @@ def _pct(x):
         return None
 
 
-SOXQ_JSON = ("https://dng-api.invesco.com/cache/v1/accounts/en_US/shareclasses/SOXQ/holdings/fund"
-             "?idType=ticker&interval=monthly&productType=ETF")
+SOXQ_JSONS = ["https://dng-api.invesco.com/cache/v1/accounts/en_US/shareclasses/SOXQ/holdings/fund" + q
+              for q in ("?idType=ticker&interval=daily&productType=ETF", "?idType=ticker&productType=ETF",
+                        "?idType=ticker&interval=monthly&productType=ETF")]
 
 
 def soxq_holdings():
     """Invesco SOXQ, which replicates the PHLX Semiconductor index (SOX): weights, names and the date."""
     import urllib.request
-    req = urllib.request.Request(SOXQ_JSON, headers={"User-Agent": UA, "Accept": "application/json"})
-    j = json.loads(urllib.request.urlopen(req, timeout=30).read().decode())
+    j, last = None, None
+    for url in SOXQ_JSONS:
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+            j = json.loads(urllib.request.urlopen(req, timeout=30).read().decode())
+            if j.get("holdings"):
+                break
+            last = f"no holdings; keys {sorted(j)[:6]}"
+        except Exception as e:  # noqa: BLE001
+            last = f"{url.split('?')[1]}: {e}"
+        j = None
+    if j is None:
+        raise RuntimeError(last)
     w, names = {}, {}
     for h in j.get("holdings", []):
         pct, t = h.get("percentageOfTotalNetAssets"), h.get("ticker")
