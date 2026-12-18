@@ -1,6 +1,6 @@
 name: Update SOXL data
 
-# The SOXL app (soxl/). One pass per run, on its own schedule
+# The SOXL app (soxl/) and its SOX page (soxl/sox/). One pass per run, on its own schedule
 # (offset from the TQQQ run): every 15 minutes through the US session and once after the close.
 on:
   schedule:
@@ -30,6 +30,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           timeout 420 python scripts/update_soxl.py || echo "soxl update failed; trying again next time"
+          timeout 600 python scripts/update_sox.py || echo "sox update failed; trying again next time"
           git add soxl/data/
           if ! git diff --cached --quiet; then
             git commit -q -m "data: update SOXL"
