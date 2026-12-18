@@ -1,8 +1,8 @@
 """Semiconductor constituents for the SOXL app's semiconductor page (soxl/sox/): soxl/data/sox.json (stocks,
 periods' change, weights, the index) and soxl/data/sox_daily.json (the PHLX Semiconductor index's daily bars).
 
-Sources: the weights and the list of stocks from iShares SOXX's published holdings (SOXX and SOXL track the same
-ICE Semiconductor Index; Direxion's SOXL holdings are the fallback), the prices and market values from CNBC's
+Sources: the weights and the list of stocks from Invesco SOXQ's published holdings (which replicate the SOX index;
+iShares SOXX's and then Direxion SOXL's holdings are the fallbacks), the prices and market values from CNBC's
 quotes, each stock's daily closes from Nasdaq.com once a day after the close, the PHLX Semiconductor index (SOX)
 level from Nasdaq.com, and each stock's group from the kept list (soxl/data/sox_sectors.json).
 One pass, run by the update workflow.
@@ -234,14 +234,43 @@ def _pct(x):
         return None
 
 
+SOXQ_JSON = ("https://dng-api.invesco.com/cache/v1/accounts/en_US/shareclasses/SOXQ/holdings/fund"
+             "?idType=ticker&interval=monthly&productType=ETF")
+
+
+def soxq_holdings():
+    """Invesco SOXQ, which replicates the PHLX Semiconductor index (SOX): weights, names and the date."""
+    import urllib.request
+    req = urllib.request.Request(SOXQ_JSON, headers={"User-Agent": UA, "Accept": "application/json"})
+    j = json.loads(urllib.request.urlopen(req, timeout=30).read().decode())
+    w, names = {}, {}
+    for h in j.get("holdings", []):
+        pct, t = h.get("percentageOfTotalNetAssets"), h.get("ticker")
+        kind = h.get("securityTypeName") or ""
+        if not t or not isinstance(pct, (int, float)) or pct <= 0:
+            continue
+        if "Common Stock" not in kind and "Depository Receipt" not in kind:
+            continue
+        w[t] = w.get(t, 0.0) + pct
+        names.setdefault(t, h.get("issuerName") or t)
+    return w, names, j.get("effectiveDate")
+
+
 def fetch_holdings():
-    """Index weights and names from iShares SOXX's holdings (Direxion SOXL's as the fallback), equities only,
-    rescaled to sum to 100. Tickers are the US listings (ADRs such as TSM and ASML as listed in the funds)."""
+    """Index weights and names, equities only, rescaled to sum to 100: Invesco SOXQ's holdings (the SOX index,
+    whose level the page shows), else iShares SOXX's, else Direxion SOXL's stock holdings."""
     w, names, asof, src = {}, {}, None, None
+    try:
+        w, names, asof = soxq_holdings()
+        src = "Invesco SOXQ"
+        if len(w) < MIN_STOCKS:
+            print(f"warning: SOXQ holdings: only {len(w)} stocks", file=sys.stderr)
+    except Exception as e:  # noqa: BLE001
+        print(f"warning: SOXQ holdings: {e}", file=sys.stderr)
     for url in SOXX_CSVS:
         if len(w) >= MIN_STOCKS:
             break
-        w, names = {}, {}
+        w, names, asof = {}, {}, None
         try:
             r = get(url, headers={"User-Agent": UA, "Accept": "text/csv,*/*"})
         except Exception as e:  # noqa: BLE001
@@ -472,7 +501,7 @@ def main():
     kept = json.loads(SEED.read_text(encoding="utf-8")) if SEED.exists() else {}
     now = datetime.now(NY)
     weights, names = old.get("weights"), {}
-    if not weights or weights.get("fetched") != str(now.date()) or weights.get("source") != "iShares SOXX":
+    if not weights or weights.get("fetched") != str(now.date()) or weights.get("source") != "Invesco SOXQ":
         try:
             weights, names = fetch_holdings()
             weights["fetched"] = str(now.date())

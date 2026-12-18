@@ -522,7 +522,7 @@ function startW(p=state.period){
 }
 const contrib=(t,p=state.period)=>{const w=startW(p)[t],v=val(t,p);return w==null||v==null?null:w/100*v};
 function wret(list,p=state.period){const m=startW(p);let s=0,w=0;list.forEach(x=>{const v=val(x.t,p);if(v!=null&&m[x.t]!=null){s+=m[x.t]*v;w+=m[x.t]}});return w?s/w:null}
-function weightNote(){const w=DATA&&DATA.weights;if(!w||!w.asOf)return tr("wApprox");const [y,m,dd]=w.asOf.split("-");const t=tr("wQqq",+m,+dd);return /Direxion/.test(w.source||"")?t.replace("SOXX","SOXL"):t}
+function weightNote(){const w=DATA&&DATA.weights;if(!w||!w.asOf)return tr("wApprox");const [y,m,dd]=w.asOf.split("-");const t=tr("wQqq",+m,+dd);return t.replace("SOXX",(w.source||"SOXX").split(" ").pop())}
 const cls=v=>v>0?"pos":v<0?"neg":"";
 
 function renderControls(){
