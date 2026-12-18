@@ -1,0 +1,765 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SOXL</title>
+<meta name="description" content="SOXLのチャート、月次騰落率の分布、保有年数別のリターン">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SOXL">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#050506">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=LINE+Seed+JP:wght@400;700;800&display=swap">
+<style>
+:root{
+  --bg:#050506; --panel:#0e0e11; --ink:#f4f4f6; --ink2:#cfcfd6; --muted:#8c8c96; --line:#25252b; --accent:#2ee6ff;
+  --up:#2db069; --down:#ea4a51; --chip:#17171b; --shade:rgba(0,0,0,.35);
+  --s-tqqq:#f07aa8; --s-qld:#4fb35c; --s-qqq:#9a7fd6; --s-hist:#f07aa8; --s-hist-neg:#a8456e;
+  --f-tick:"Archivo","Helvetica Neue",Arial,sans-serif;
+  --f-body:"LINE Seed JP","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--bg)}
+.wrap{max-width:1000px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-top:env(safe-area-inset-top,0px);padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
+[hidden]{display:none!important}
+.num{font-family:var(--f-tick);font-stretch:82%;font-variant-numeric:tabular-nums}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);padding-block:12px 10px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.titlerow{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.avatar{width:42px;height:42px;border-radius:10px;flex:none;box-shadow:0 0 0 1px var(--line)}
+h1{margin:0;font-family:var(--f-tick);font-stretch:82%;font-weight:700;font-size:26px;letter-spacing:.02em;line-height:1.1}
+.status{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:3px;height:38px;overflow:hidden;font-size:12px;line-height:15px;color:var(--muted)}
+.status .pills{display:flex;gap:6px;white-space:nowrap}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--chip);color:var(--ink2)}
+.pill i{width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.pill.open i{background:var(--up)}
+.pill.warn{color:var(--down)}
+.tbtns{display:flex;align-items:center;gap:8px;flex:none}
+
+.h2t{font-style:normal}
+.refresh{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--ink);width:40px;height:40px;border-radius:50%;font-size:19px;line-height:1;cursor:pointer;flex:none}
+.refresh.spin{animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#tview{flex:1 1 100%;width:100%}#tview button{flex:1 1 0;min-width:0;padding-left:2px;padding-right:2px}
+.seg{display:flex;background:var(--chip);border-radius:8px;padding:3px;gap:2px;overflow-x:auto;max-width:100%;scrollbar-width:none}
+.seg::-webkit-scrollbar{display:none}
+.seg button{appearance:none;border:0;background:transparent;color:var(--ink2);font:500 13px/1 var(--f-body);padding:8px 11px;border-radius:6px;cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--panel);color:var(--ink);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.9),0 1px 2px rgba(0,0,0,.4);font-weight:700}
+.seg.sm button{padding:7px 9px;font-size:12.5px}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+.price{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-top:14px}
+.price .p{font-family:var(--f-tick);font-stretch:82%;font-weight:700;font-size:44px;line-height:1;font-variant-numeric:tabular-nums}
+.price .p small{font-size:20px;font-weight:600;color:var(--ink2);margin-right:2px}
+.price .chg{font-family:var(--f-tick);font-stretch:82%;font-weight:700;font-size:20px;font-variant-numeric:tabular-nums}
+.pside{display:flex;flex-direction:column;gap:2px}
+.dhl{display:flex;gap:12px;font-size:12px;color:var(--muted)}
+.dhl b{font-family:var(--f-tick);font-stretch:82%;font-size:15px;color:var(--ink);font-weight:700;margin-left:3px}
+.price .meta{font-size:12px;color:var(--muted);width:100%}
+.peers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.peer.solo{grid-column:1/-1}
+.peer{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.peer .t{font-family:var(--f-tick);font-stretch:82%;font-weight:700;font-size:15px;color:var(--ink2)}
+.peer .v{font-family:var(--f-tick);font-stretch:82%;font-weight:700;font-size:20px;font-variant-numeric:tabular-nums}
+.peer .c{font-family:var(--f-tick);font-stretch:82%;font-size:13px;font-variant-numeric:tabular-nums;width:100%}
+.pos{color:var(--up)} .neg{color:var(--down)}
+
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;min-width:0;margin-top:10px}  /* 10px between panels, as in every app */
+.panel h2{margin:0 0 8px;font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--ink2);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.panel h2 span{font-weight:400;color:var(--muted);letter-spacing:0}
+.tabctl{margin-top:14px}
+.ctlrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.readout{font-size:12px;color:var(--ink2);min-height:18px;margin:6px 2px 2px;font-variant-numeric:tabular-nums}
+#cread,#kread,#hread1,#hread2,#pread{height:40px;overflow:hidden}
+.rrow{display:flex;gap:14px;white-space:nowrap;line-height:20px}
+.dlist{margin-top:8px;font-size:12px;color:var(--ink2)}
+.dlist .dhead{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.dlist .dhead b{font-family:var(--f-tick);font-stretch:82%;font-size:14px;color:var(--ink)}
+.dmonths{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:4px 10px;margin-top:6px}
+.dmonths span{display:flex;justify-content:space-between;gap:6px;font-family:var(--f-tick);font-stretch:82%;font-size:13px;font-variant-numeric:tabular-nums;color:var(--ink);border-bottom:1px solid var(--line);padding:2px 0}
+.dmonths i{font-style:normal;color:var(--muted)}
+.readout b{font-family:var(--f-tick);font-stretch:82%;color:var(--ink);font-size:13px}
+.chart{position:relative;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.ax{font-family:var(--f-tick);font-stretch:82%;font-size:11px;fill:var(--muted)}
+.grid{stroke:var(--line);stroke-width:1}
+.xh{stroke:var(--ink2);stroke-width:1;stroke-dasharray:3 3}
+.fit{fill:none;stroke:var(--ink);stroke-width:1.6;stroke-dasharray:6 4;opacity:.8}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:10px}
+.fact{background:var(--panel);padding:10px 12px;min-width:0}
+.fact .l{font-size:11.5px;color:var(--muted);letter-spacing:.03em}
+.fact .v{font-family:var(--f-tick);font-stretch:82%;font-weight:700;font-size:22px;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fact .s{font-size:11.5px;color:var(--ink2)}
+.fact.wide{grid-column:1/-1}
+#cfit,#kfacts{grid-template-columns:repeat(3,minmax(0,1fr))}
+#dstats{grid-template-columns:repeat(4,minmax(0,1fr))}
+#dstats .fact{padding:9px 8px}
+#dstats .v{font-size:19px}
+#dstats .s{font-size:10.5px;line-height:1.4}
+#kfacts .v{font-size:20px}
+td small{display:block;font-family:var(--f-body);font-stretch:100%;font-size:10.5px;color:var(--muted);font-weight:700}
+.fact .v.eq{font-size:18px;white-space:normal}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--ink2);margin:2px 2px 6px}
+.legend i{display:inline-block;width:16px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.legend i.dash{background:none!important;border-top:2px dashed var(--ink);height:0}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:11.5px;font-weight:700;color:var(--muted);background:var(--panel)}
+th:first-child,td:first-child{text-align:left}
+td{font-family:var(--f-tick);font-stretch:82%;font-size:14px}
+td.k{font-family:var(--f-body);font-stretch:100%;font-size:13px;color:var(--ink2)}
+tr.hl td{background:var(--chip)}
+.tscroll{overflow-x:auto}
+.note{font-size:11.5px;color:var(--muted);margin:8px 2px 0;line-height:1.7}
+.eq{font-family:var(--f-tick);font-stretch:90%;font-size:13px;color:var(--ink)}
+.empty{padding:50px 16px;text-align:center;color:var(--muted);font-size:13px;line-height:1.8}
+.foot{margin-top:18px;font-size:11.5px;color:var(--muted);line-height:1.7}
+.foot a{color:var(--accent)}
+.foot.lab{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:22px;padding-top:14px;border-top:1px solid var(--line)}
+.labname{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:700;color:var(--ink);letter-spacing:.06em}
+.labname img{width:36px;height:36px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 1px var(--line)}
+@media (max-width:420px){.price .p{font-size:40px}.seg button{padding:8px 9px;font-size:12.5px}}
+@media (prefers-reduced-motion:reduce){.refresh.spin{animation:none}}
+.langseg{display:flex;background:var(--chip,#17171b);border:1px solid var(--line);border-radius:8px;padding:2px;gap:2px;flex:none}.langseg button{appearance:none;border:0;background:transparent;color:var(--muted);font:700 12px/1 inherit;letter-spacing:.04em;padding:7px 9px;border-radius:6px;cursor:pointer}.langseg button[aria-pressed="true"]{background:var(--panel);color:var(--ink);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.9),0 1px 2px rgba(0,0,0,.4)}
+.dprob{margin-top:6px;font-size:14px;color:var(--ink);font-weight:700}
+@view-transition{navigation:auto}
+::view-transition-group(root){animation-duration:0s}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <div class="titlerow">
+      <div class="brand">
+        <img class="avatar" src="icons/avatar.png" alt="" width="42" height="42">
+        <div style="min-width:0">
+          <h1>SOXL</h1>
+          <div class="status" id="status" data-i18n="loading">読み込み中…</div>
+        </div>
+      </div>
+      <span class="tbtns"><div class="langseg" id="lang" role="group" aria-label="Language"><button type="button" data-lang="ja">JP</button><button type="button" data-lang="en">EN</button></div><button type="button" class="refresh" id="refresh" aria-label="Refresh">↻</button></span>
+    </div>
+    <div class="controls">
+      <div class="seg" id="tabs" role="group"><button type="button" aria-pressed="true">SOXL</button><button type="button" data-ndx>SEMICONDUCTOR</button></div>
+      <div class="seg" id="tview" role="group" aria-label="表示">
+        <button type="button" data-tab="chart" data-i18n="tabChart">チャート</button>
+        <button type="button" data-tab="dist" data-i18n="tabDist">分布</button>
+        <button type="button" data-tab="hold" data-i18n="tabHold">リターン</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="app" hidden>
+    <div class="price" id="price"></div>
+    <div class="peers" id="peers"></div>
+
+    <!-- tab 1: price chart -->
+    <section id="t-chart">
+      <div class="ctlrow">
+        <div class="seg" id="tf" role="group" aria-label="足">
+          <button type="button" data-tf="d" data-i18n="tfD">日足</button>
+          <button type="button" data-tf="w" data-i18n="tfW">週足</button>
+          <button type="button" data-tf="m" data-i18n="tfM">月足</button>
+        </div>
+        <div class="seg" id="scale" role="group" aria-label="目盛り">
+          <button type="button" data-sc="lin" data-i18n="scLin">通常</button>
+          <button type="button" data-sc="log" data-i18n="scLog">対数</button>
+        </div>
+      </div>
+      <div class="ctlrow"><div class="seg sm" id="range" role="group" aria-label="期間"></div></div>
+      <div class="panel">
+        <div class="readout" id="cread"></div>
+        <div class="chart" id="cchart"></div>
+      </div>
+      <div class="facts" id="cfit"></div>
+      <div class="panel">
+        <h2><i class="h2t" data-i18n="cmpTitle">騰落率の比較</i> <span data-i18n="cmpSub">終値・期間の始まりを0%</span></h2>
+        <div class="legend" id="pleg"></div>
+        <div class="readout" id="pread"></div>
+        <div class="chart" id="pchart"></div>
+      </div>
+     <section class="panel books" data-books="vix:11"></section>
+    </section>
+
+    <!-- tab 2: monthly return distribution -->
+    <section id="t-dist" hidden>
+      <div class="facts" id="dstats"></div>
+      <div class="panel">
+        <h2 data-i18n="distTitle">月次騰落率の分布</h2>
+        <div class="chart" id="dchart"></div>
+        <div class="dlist" id="dread"></div>
+      </div>
+      <div class="panel">
+        <h2><i class="h2t" data-i18n="multTitle">幾何平均から計算したリターン倍率</i> <span id="msub"></span></h2>
+        <div class="tscroll"><table id="mtable"></table></div>
+      </div>
+      <div class="panel">
+        <h2><i class="h2t" data-i18n="kellyTitle">ケリー基準</i> <span id="ksub"></span></h2>
+        <div class="facts" id="kfacts" style="margin-top:0"></div>
+        <h2 style="margin-top:14px" data-i18n="expoTitle">実効露出と成長率</h2>
+        <div class="tscroll"><table id="ktable"></table></div>
+        <div class="readout" id="kread" style="margin-top:10px"></div>
+        <div class="chart" id="kchart"></div>
+      </div>
+     <section class="panel books" data-books="vix:11"></section>
+    </section>
+
+    <!-- tab 3: holding period -->
+    <section id="t-hold" hidden>
+      <div class="ctlrow">
+        <div class="seg" id="hmode" role="group" aria-label="計算方法">
+          <button type="button" data-hm="lh" data-i18n="hmLH">年安値 → 年高値</button>
+          <button type="button" data-hm="ee" data-i18n="hmEE">年末 → 年末</button>
+        </div>
+      </div>
+      <div class="panel">
+        <h2><i class="h2t" data-i18n="avgMult">平均倍率</i> <span id="hsub1"></span></h2>
+        <div class="legend" id="hleg1"></div>
+        <div class="readout" id="hread1"></div>
+        <div class="chart" id="hchart1"></div>
+      </div>
+      <div class="panel">
+        <h2><i class="h2t" data-i18n="cagrTitle">年率（CAGR）</i> <span data-i18n="fromMult">倍率から計算</span></h2>
+        <div class="legend" id="hleg2"></div>
+        <div class="readout" id="hread2"></div>
+        <div class="chart" id="hchart2"></div>
+      </div>
+      <div class="panel">
+        <h2><i class="h2t" data-i18n="dataAvgMult">データ：平均倍率</i> <span id="hsub3"></span></h2>
+        <div class="tscroll"><table id="htable1"></table></div>
+      </div>
+      <div class="panel">
+        <h2 data-i18n="dataCagr">データ：年率（CAGR）</h2>
+        <div class="tscroll"><table id="htable2"></table></div>
+      </div>
+     <section class="panel books" data-books="vix:11:15 shippai"></section>
+    </section>
+
+    <div class="foot lab"><span class="labname"><img src="icons/lab.jpg" alt="" width="36" height="36"><span data-i18n="lab">恐怖指数研究所</span></span><a href="../" data-i18n="openNdx">TQQQ を開く</a></div>
+  </div>
+  <div class="empty" id="empty" data-i18n="loadingData">データを読み込んでいます…</div>
+</div>
+
+<script src="../d3.min.js"></script>
+<script src="../books.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+/* ---------- language (日本語 / English) ---------- */
+let LANG=(()=>{try{const v=localStorage.getItem("lang");if(v==="ja"||v==="en")return v}catch(e){}return /^ja/i.test(navigator.language||"")?"ja":"en"})();
+const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const I18N={
+ ja:{loading:"読み込み中…",loadingData:"データを読み込んでいます…",tabChart:"チャート",tabDist:"分布",tabHold:"リターン",tfD:"日足",tfW:"週足",tfM:"月足",scLin:"通常",scLog:"対数",hmLH:"年安値 → 年高値",hmEE:"年末 → 年末",
+  cmpTitle:"騰落率の比較",cmpSub:"終値・期間の始まりを0%",distTitle:"月次騰落率の分布",multTitle:"幾何平均から計算したリターン倍率",kellyTitle:"ケリー基準",expoTitle:"実効露出と成長率",avgMult:"平均倍率",cagrTitle:"年率（CAGR）",fromMult:"倍率から計算",dataAvgMult:"データ：平均倍率",dataCagr:"データ：年率（CAGR）",
+  lab:"恐怖指数研究所",openNdx:"TQQQ を開く",switchTo:"EN",
+  r3M:"3ヶ月",r6M:"6ヶ月",r1Y:"1年",r2Y:"2年",r5Y:"5年",r10Y:"10年",rALL:"全期間",x:"倍",updated:v=>`更新 ${v}`,open:"米国市場 取引中",closed:"米国市場 時間外",stale:"更新が遅れています",
+  latest:"最新値",closeOf:d=>`${d}の終値`,high:"高値",low:"安値",prevClose:"前日終値",ath:"上場来高値",yearN:k=>`${k}年`,monthN:m=>`${m}月`,vsPrevYE:"前年末比",vsPrevME:"前月末比",provHigh:n=>`${n}高値（暫定）`,provLow:n=>`${n}安値（暫定）`,
+  noPeer:"この期間には SOXX のデータがありません",cmpAria:"SOXL・SOXXの騰落率の比較",start:"起点",candleAria:"SOXLのローソク足チャート",cl:"終",op:"始",hi:"高",lo:"安",fitLine:"近似線",fitCurve:"近似曲線",fitX:"x＝期間の始まりからの年数",fitAnn:"近似の年率",r2:"R²（対数で計算）",r2s:"1に近いほど良い",fitDev:"近似線との差",
+  mean:"平均（算術）",monthly:"月次",median:"中央値",geo:"幾何平均",annual:"年率",months:"月数",geoLine:"幾何平均",distAria:"SOXLの月次騰落率の分布",nMonths:n=>`${n}ヶ月`,thisMonth:k=>`今月（${k}、途中）`,thisBar:"▼の棒",probLE:(p,k,n)=>`この下げ以下になった月は ${p}%（${n}ヶ月中${k}ヶ月）`,probGE:(p,k,n)=>`この上げ以上になった月は ${p}%（${n}ヶ月中${k}ヶ月）`,tapBar:"棒をタップすると、その範囲に入った月が出ます",
+  msub:(m,a)=>`月次 ${m}（年率 ${a}）の複利`,holdPeriod:"保有期間",multiple:"倍率",formula:"計算式",winRate:"勝率",avgWin:"平均勝ち幅",avgLoss:"平均負け幅",kellyOpt:"ケリー最適",halfKelly:"ハーフケリー",vsNdx:"対半導体指数",worstMonthT:"SOXL最悪の月",
+  tqqqRatio:"SOXL比率",annGrowth:"年率成長",worstMonth:"最悪の月",half:"ハーフ",kelly:"ケリー",x3:"3倍",expoAria:"実効露出と年率成長",tqqqShort:"SOXL",
+  fitName:"SOXL近似",yearsN:n=>`${n}年`,holdYears:"保有年数",fitCol:"近似",yearCol:"年",lhSub:"ある年の安値で買い、N年後の年の高値で売る",eeSub:"ある年の年末に買い、N年後の年末に売る",
+  noData:"まだデータがありません。<br>GitHub の Actions で「Update TQQQ data」を一度実行すると表示されます（SOXLも同じワークフローで更新）。",loadFail:"データを読み込めませんでした。通信状況を確認して、右上の↻で再読み込みしてください。",noDataShort:"データなし"},
+ en:{loading:"Loading…",loadingData:"Loading data…",tabChart:"Chart",tabDist:"Distribution",tabHold:"Returns",tfD:"Daily",tfW:"Weekly",tfM:"Monthly",scLin:"Linear",scLog:"Log",hmLH:"Year low → year high",hmEE:"Year end → year end",
+  cmpTitle:"Performance comparison",cmpSub:"Closes, 0% at the start of the period",distTitle:"Distribution of monthly returns",multTitle:"Return multiples from the geometric mean",kellyTitle:"Kelly criterion",expoTitle:"Effective exposure and growth",avgMult:"Average multiple",cagrTitle:"Annual rate (CAGR)",fromMult:"From the multiples",dataAvgMult:"Data: average multiple",dataCagr:"Data: annual rate (CAGR)",
+  lab:"Fear Index Research Institute",openNdx:"Open TQQQ",switchTo:"日本語",
+  r3M:"3M",r6M:"6M",r1Y:"1Y",r2Y:"2Y",r5Y:"5Y",r10Y:"10Y",rALL:"All",x:"x",updated:v=>`Updated ${v}`,open:"US market open",closed:"US market closed",stale:"Update delayed",
+  latest:"Latest",closeOf:d=>`${d} close`,high:"High",low:"Low",prevClose:"Prev. close",ath:"All-time high",yearN:k=>`${k}`,monthN:m=>MON[m-1],vsPrevYE:"vs prev. year-end",vsPrevME:"vs prev. month-end",provHigh:n=>`${n} high (so far)`,provLow:n=>`${n} low (so far)`,
+  noPeer:"No SOXX data for this period",cmpAria:"Performance of SOXL and SOXX",start:"Start",candleAria:"SOXL candlestick chart",cl:"C",op:"O",hi:"H",lo:"L",fitLine:"Fit",fitCurve:"Fitted curve",fitX:"x = years from the start of the period",fitAnn:"Fitted annual rate",r2:"R² (on logs)",r2s:"Closer to 1 is better",fitDev:"Gap to the fit",
+  mean:"Mean (arithmetic)",monthly:"Monthly",median:"Median",geo:"Geometric mean",annual:"Annual",months:"Months",geoLine:"Geo. mean",distAria:"Distribution of SOXL's monthly returns",nMonths:n=>`${n} mo`,thisMonth:k=>`This month (${k}, so far)`,thisBar:"▼ bar",probLE:(p,k,n)=>`Months this bad or worse: ${p}% (${k} of ${n})`,probGE:(p,k,n)=>`Months this good or better: ${p}% (${k} of ${n})`,tapBar:"Tap a bar to list the months in that range",
+  msub:(m,a)=>`Compounding ${m} a month (${a} a year)`,holdPeriod:"Holding",multiple:"Multiple",formula:"Formula",winRate:"Win rate",avgWin:"Avg. win",avgLoss:"Avg. loss",kellyOpt:"Kelly optimum",halfKelly:"Half Kelly",vsNdx:"vs semis index",worstMonthT:"SOXL worst month",
+  tqqqRatio:"SOXL share",annGrowth:"Annual growth",worstMonth:"Worst month",half:"Half",kelly:"Kelly",x3:"3x",expoAria:"Effective exposure and annual growth",tqqqShort:"SOXL",
+  fitName:"SOXL fit",yearsN:n=>`${n}y`,holdYears:"Years held",fitCol:"Fit",yearCol:"Yrs",lhSub:"Buy at a year's low, sell at the high N years later",eeSub:"Buy at a year end, sell at the year end N years later",
+  noData:"No data yet.<br>Run “Update TQQQ data” once in GitHub Actions.",loadFail:"Could not load the data. Check the connection and reload with ↻ at the top right.",noDataShort:"No data"}};
+const tr=(k,...a)=>{const v=I18N[LANG][k]??I18N.ja[k];return typeof v==="function"?v(...a):v};
+// times: Japanese in Japan time; English in New York time (the market's), marked ET
+const fmtTime=(d,o)=>LANG==="ja"?new Intl.DateTimeFormat("ja-JP",{timeZone:"Asia/Tokyo",...o}).format(d):new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hourCycle:"h23",...o}).format(d)+" ET";
+const axMonth=lab=>+lab.slice(5)===1?lab.slice(2,4)+"/1":tr("monthN",+lab.slice(5));
+function applyLang(){
+  document.documentElement.lang=LANG;
+  document.querySelectorAll("[data-i18n]").forEach(e=>{e.innerHTML=tr(e.dataset.i18n)});
+  document.querySelectorAll("#lang [data-lang]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.lang===LANG));
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store={get(k,d){try{const v=localStorage.getItem("soxl."+k);return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem("soxl."+k,v)}catch(e){}}};
+const RANGES={d:[["3M","r3M",63],["6M","r6M",126],["1Y","r1Y",252],["2Y","r2Y",504]],w:[["1Y","r1Y",52],["2Y","r2Y",104],["5Y","r5Y",260],["ALL","rALL",0]],m:[["5Y","r5Y",60],["10Y","r10Y",120],["ALL","rALL",0]]};
+const DEF_RANGE={d:"6M",w:"2Y",m:"ALL"};
+// the semiconductor page (sox/) links back here with ?tab=
+(()=>{const t=new URLSearchParams(location.search).get("tab");if(t)store.set("tab",t)})();
+const state={tab:store.get("tab","chart"),tf:store.get("tf","d"),sc:store.get("sc","lin"),range:{d:store.get("r_d",DEF_RANGE.d),w:store.get("r_w",DEF_RANGE.w),m:store.get("r_m",DEF_RANGE.m)},hm:store.get("hm","lh"),ci:null,di:null,hi:null,ki:null,pi:null};
+if(!["chart","dist","hold"].includes(state.tab))state.tab="chart";
+if(!RANGES[state.tf])state.tf="d";
+let D=null, DAYS=[], C={};
+
+/* ---------- data ---------- */
+const ymd=n=>{const s=String(n);return`${s.slice(0,4)}-${s.slice(4,6)}-${s.slice(6,8)}`};
+function setData(d){
+  D=d;
+  DAYS=d.daily.map(([n,o,h,l,c,a,qc,lc])=>({n,d:ymd(n),t:Date.UTC(+String(n).slice(0,4),+String(n).slice(4,6)-1,+String(n).slice(6,8)),o,h,l,c,a,qc:qc??null,lc:lc??null}));
+}
+function bars(tf){
+  if(tf==="d")return DAYS;
+  const out=[];let cur=null,key=null;
+  DAYS.forEach(x=>{
+    let k;
+    if(tf==="m")k=x.d.slice(0,7);
+    else{const dt=new Date(x.t);const wd=(dt.getUTCDay()+6)%7;k=new Date(x.t-wd*864e5).toISOString().slice(0,10)}
+    if(k!==key){cur={d:x.d,k,t:x.t,o:x.o,h:x.h,l:x.l,c:x.c,a:x.a,qc:x.qc,lc:x.lc,last:x.d};out.push(cur);key=k}
+    else{cur.h=Math.max(cur.h,x.h);cur.l=Math.min(cur.l,x.l);cur.c=x.c;cur.a=x.a;if(x.qc!=null)cur.qc=x.qc;if(x.lc!=null)cur.lc=x.lc;cur.last=x.d;cur.t2=x.t}
+  });
+  return out;
+}
+// least squares on ln(y) = ln(a) + b·x
+function expFit(xs,ys){
+  const n=xs.length;if(n<3)return null;
+  let sx=0,sy=0,sxx=0,sxy=0;for(let i=0;i<n;i++){const y=Math.log(ys[i]);sx+=xs[i];sy+=y;sxx+=xs[i]*xs[i];sxy+=xs[i]*y}
+  const b=(n*sxy-sx*sy)/(n*sxx-sx*sx), la=(sy-b*sx)/n;
+  let ssr=0,sst=0;const my=sy/n;for(let i=0;i<n;i++){const y=Math.log(ys[i]),f=la+b*xs[i];ssr+=(y-f)**2;sst+=(y-my)**2}
+  return{a:Math.exp(la),b,r2:sst?1-ssr/sst:1,f:x=>Math.exp(la+b*x)};
+}
+
+/* ---------- formatting ---------- */
+const pct=(v,d=1)=>v==null||!isFinite(v)?"—":(v>0?"+":v<0?"−":"±")+Math.abs(v*100).toFixed(d)+"%";
+const pctAbs=(v,d=1)=>v==null||!isFinite(v)?"—":(v<0?"−":"")+Math.abs(v*100).toFixed(d)+"%";
+const mult=v=>v==null||!isFinite(v)?"—":(v>=100?v.toFixed(0):v>=10?v.toFixed(1):v.toFixed(2))+tr("x");
+const px=v=>v==null?"—":v>=100?v.toFixed(1):v>=1?v.toFixed(2):v.toFixed(3);
+const cls=v=>v>0?"pos":v<0?"neg":"";
+function readColors(){const cs=getComputedStyle(document.documentElement);const g=n=>cs.getPropertyValue(n).trim();C={up:g("--up"),down:g("--down"),ink:g("--ink"),muted:g("--muted"),tqqq:g("--s-tqqq"),qld:g("--s-qld"),qqq:g("--s-qqq"),hist:g("--s-hist"),histNeg:g("--s-hist-neg"),chip:g("--chip")}}
+
+/* ---------- market status ---------- */
+function nyParts(date){const f=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",weekday:"short",hour:"numeric",minute:"numeric",hour12:false}).formatToParts(date);const o={};f.forEach(p=>o[p.type]=p.value);return{wd:o.weekday,min:(+o.hour%24)*60+(+o.minute)}}
+function marketOpen(date=new Date()){const p=nyParts(date);return !["Sat","Sun"].includes(p.wd)&&p.min>=570&&p.min<960}
+function renderStatus(){
+  if(!D)return;
+  const d=new Date(D.updatedAt);
+  const tm=fmtTime(d,{month:"numeric",day:"numeric",weekday:"short",hour:"2-digit",minute:"2-digit"});
+  const open=marketOpen();const age=(Date.now()-d.getTime())/6e4;const stale=open?age>45:age>4*1440;
+  $("status").innerHTML=`<span>${esc(tr("updated",tm))}</span><span class="pills"><span class="pill ${open?"open":""}"><i></i>${open?tr("open"):tr("closed")}</span>${stale?`<span class="pill warn">${tr("stale")}</span>`:""}</span>`;
+}
+function renderPrice(){
+  const last=DAYS[DAYS.length-1];const qt=(D.quotes&&D.quotes.SOXL)||{};
+  const p=qt.price||last.c;const prev={c:qt.prev||DAYS[DAYS.length-2].c};const ch=p/prev.c-1;
+  // live while the quote carries a time of day in the regular session (today's bar is built from it)
+  const md=x=>`${+x.slice(5,7)}/${+x.slice(8,10)}`;
+  const live=/\d:\d/.test(qt.time||"")&&!/closed/i.test(qt.time||"");
+  const when=live?tr("latest"):tr("closeOf",md(last.d));
+  let ath=0;DAYS.forEach(x=>{if(x.h>ath)ath=x.h});
+  // day's high and low: from the live quote while the market is open, otherwise the last daily bar
+  // (the last bar is today's while live, so its high and low are a fallback for the same day)
+  const dh=live&&qt.high!=null?qt.high:last.h, dl=live&&qt.low!=null?qt.low:last.l, hl=dh!=null&&dl!=null;
+  $("price").innerHTML=`<div class="p"><small>$</small>${px(p)}</div><div class="pside"><div class="chg ${cls(ch)}">${ch>=0?"+":"−"}${Math.abs(p-prev.c).toFixed(2)}（${pct(ch,2)}）</div>${hl?`<div class="dhl"><span>${tr("high")} <b>${dh.toFixed(2)}</b></span><span>${tr("low")} <b>${dl.toFixed(2)}</b></span></div>`:""}</div>
+   <div class="meta">${esc(when)} · ${tr("prevClose")} $${px(prev.c)} · ${tr("ath")} $${px(ath)}（${pct(p/ath-1)}）</div>`;
+  renderPeers();
+}
+// card under the price: SOXX, or on the distribution tab this month's provisional high and low
+function renderPeers(){
+  if(state.tab==="dist"||state.tab==="hold"){
+    // distribution tab: this month so far; return tab: this year so far (against the previous month-end / year-end close)
+    const yearly=state.tab==="hold", last=DAYS[DAYS.length-1], len=yearly?4:7, k=last.d.slice(0,len);
+    const cur=DAYS.filter(x=>x.d.slice(0,len)===k), before=DAYS.filter(x=>x.d.slice(0,len)<k);
+    const base=before.length?before[before.length-1].c:null;
+    const hi=Math.max(...cur.map(x=>x.h)), lo=Math.min(...cur.map(x=>x.l));
+    const name=yearly?tr("yearN",k):tr("monthN",+k.slice(5)), ref=yearly?tr("vsPrevYE"):tr("vsPrevME");
+    const card=(lab,v)=>{const r=base?v/base-1:null;return`<div class="peer"><span class="t">${lab}</span><span class="v">$${v.toFixed(2)}</span><span class="c ${cls(r)}">${base?`${ref} ${pct(r,2)}`:""}</span></div>`};
+    $("peers").innerHTML=card(tr("provHigh",name),hi)+card(tr("provLow",name),lo);
+    return;
+  }
+  const q=D.quotes||{};
+  $("peers").innerHTML=["SOXX"].map(s=>{const x=q[s];if(!x||x.price==null)return`<div class="peer solo"><span class="t">${s}</span><span class="v">—</span></div>`;const c=x.prev?x.price/x.prev-1:null;
+    const d=x.prev?x.price-x.prev:null;
+    return`<div class="peer solo"><span class="t">${s}</span><span class="v">$${x.price.toFixed(2)}</span><span class="c ${cls(c)}">${d==null?"":(d>=0?"+":"−")+Math.abs(d).toFixed(2)}（${pct(c,2)}）</span></div>`}).join("");
+}
+
+/* ---------- tab 1: candles ---------- */
+function renderRangeButtons(){
+  $("range").innerHTML=RANGES[state.tf].map(([k,l])=>`<button type="button" data-rg="${k}" aria-pressed="${k===state.range[state.tf]}">${tr(l)}</button>`).join("");
+}
+function shownBars(){
+  const all=bars(state.tf);const r=RANGES[state.tf].find(x=>x[0]===state.range[state.tf])||RANGES[state.tf][0];
+  return r[2]?all.slice(-r[2]):all;
+}
+// SOXL and SOXX closes over the shown period, as % change from the first bar where both exist
+function renderCompare(B){
+  const el=$("pchart");
+  const i0=B.findIndex(b=>b.qc!=null);
+  const S=[["SOXL","tqqq","c"],["SOXX","qqq","qc"]];
+  $("pleg").innerHTML=S.map(([n,k])=>`<span><i style="background:${C[k]}"></i>${n}</span>`).join("");
+  if(i0<0){el.innerHTML=`<div class="empty" style="padding:30px 10px">${tr("noPeer")}</div>`;$("pread").innerHTML="";el._geo=null;return}
+  const base=Object.fromEntries(S.map(([n,,f])=>[n,B[i0][f]]));
+  const R=S.map(([n,k,f])=>({n,k,v:B.map((b,i)=>i<i0||b[f]==null?null:b[f]/base[n])}));
+  const W=Math.max(300,el.clientWidth), narrow=W<560, H=narrow?Math.round(W*.8):360;
+  const ML=6,MR=50,MT=8,MB=22, PW=W-ML-MR, PH=H-MT-MB, n=B.length, band=PW/n, x=i=>ML+band*(i+.5);
+  const all=R.flatMap(r=>r.v.filter(v=>v!=null)), lo=d3.min(all), hi=d3.max(all), log=state.sc==="log";
+  const y=(log?d3.scaleLog():d3.scaleLinear()).domain(log?[lo*.95,hi*1.05]:[lo-(hi-lo)*.04,hi+(hi-lo)*.04]).range([MT+PH,MT]);
+  if(!log)y.nice();
+  const fmtp=v=>{const p=(v-1)*100;if(Math.abs(p)<1e-9)return"0%";return(p>0?"+":p<0?"−":"")+(Math.abs(p)>=1000?Math.round(Math.abs(p)).toLocaleString():Math.abs(p)>=100?Math.abs(p).toFixed(0):Math.abs(p).toFixed(Math.abs(p)>=10?0:1))+"%"};
+  const dm=y.domain(), ticks=log&&dm[1]/dm[0]>4?logTicks(dm):d3.scaleLinear().domain(dm).ticks(log?6:5).filter(v=>v>0);
+  let g="";ticks.forEach(v=>{g+=`<line class="grid" x1="${ML}" x2="${ML+PW}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${ML+PW+6}" y="${y(v)+4}">${fmtp(v)}</text>`});
+  if(y.domain()[0]<1&&y.domain()[1]>1)g+=`<line x1="${ML}" x2="${ML+PW}" y1="${y(1)}" y2="${y(1)}" stroke="${C.muted}"/>`;
+  let lastLab="";const span=(B[n-1].t-B[0].t)/864e5;
+  B.forEach((b,i)=>{const lab=span>800?b.d.slice(0,4):b.d.slice(0,7);if(lab!==lastLab){const show=span>800?(+lab%(span>3000?2:1)===0):(+b.d.slice(5,7)%(span>300?3:1)===0);if(show&&i>0)g+=`<text class="ax" x="${x(i)}" y="${H-6}" text-anchor="middle">${span>800?"’"+lab.slice(2):axMonth(lab)}</text>`}lastLab=lab});
+  let p="";[...R].reverse().forEach(r=>{let d="";r.v.forEach((v,i)=>{if(v==null)return;d+=(d?"L":"M")+x(i).toFixed(1)+" "+y(v).toFixed(1)});p+=`<path d="${d}" fill="none" stroke="${C[r.k]}" stroke-width="${r.n==="SOXL"?2:1.7}" stroke-linejoin="round"/>`});
+  const sel=state.pi!=null&&state.pi<n?state.pi:null;let xh="";
+  if(sel!=null){xh=`<line class="xh" x1="${x(sel)}" x2="${x(sel)}" y1="${MT}" y2="${MT+PH}"/>`;R.forEach(r=>{if(r.v[sel]!=null)xh+=`<circle cx="${x(sel)}" cy="${y(r.v[sel])}" r="3.5" fill="${C[r.k]}" stroke="var(--panel)" stroke-width="1.5"/>`})}
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${tr("cmpAria")}">${g}${p}${xh}<rect class="hit" x="${ML}" y="${MT}" width="${PW}" height="${PH}" fill="transparent"/></svg>`;
+  el._geo={ML,PW,n};
+  const k=sel!=null&&sel>=i0?sel:n-1, b=B[k];
+  const lbl=state.tf==="d"?b.d:state.tf==="w"?`${b.d}〜${b.last.slice(5)}`:b.d.slice(0,7);
+  $("pread").innerHTML=`<div class="rrow"><b>${lbl}</b><span>${tr("start")} ${state.tf==="m"?B[i0].d.slice(0,7):B[i0].d}</span></div><div class="rrow">${R.map(r=>`<span>${r.n} <b>${r.v[k]==null?"—":fmtp(r.v[k])}</b></span>`).join("")}</div>`;
+}
+function renderCandles(){
+  const el=$("cchart");const B=shownBars();if(!B.length){el.innerHTML="";return}
+  const W=Math.max(300,el.clientWidth), narrow=W<560, H=narrow?Math.round(W*.95):420;
+  const ML=6,MR=46,MT=8,MB=22, PW=W-ML-MR, PH=H-MT-MB;
+  const t0=B[0].t, yrs=x=>(x.t-t0)/(365.25*864e5);
+  const fit=expFit(B.map(yrs),B.map(x=>x.c));
+  let lo=d3.min(B,x=>x.l), hi=d3.max(B,x=>x.h);
+  if(fit){B.forEach(x=>{const f=fit.f(yrs(x));lo=Math.min(lo,f);hi=Math.max(hi,f)})}
+  const log=state.sc==="log";
+  const y=(log?d3.scaleLog():d3.scaleLinear()).domain(log?[lo*.95,hi*1.05]:[Math.max(0,lo-(hi-lo)*.05),hi+(hi-lo)*.05]).range([MT+PH,MT]);
+  if(!log)y.nice();
+  const n=B.length, band=PW/n, bw=Math.max(1,Math.min(14,band*.7));
+  const x=i=>ML+band*(i+.5);
+  let g="";
+  const ticks=log?logTicks(y.domain()):y.ticks(5);
+  ticks.forEach(v=>{g+=`<line class="grid" x1="${ML}" x2="${ML+PW}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${ML+PW+6}" y="${y(v)+4}">${tickFmt(v)}</text>`});
+  // x ticks: years, or months for short daily views
+  let lastLab="";const span=(B[n-1].t-t0)/864e5;
+  B.forEach((b,i)=>{const lab=span>800?b.d.slice(0,4):b.d.slice(0,7);if(lab!==lastLab){const show=span>800?(+lab%(span>3000?2:1)===0):(+b.d.slice(5,7)%(span>300?3:1)===0);if(show&&i>0){g+=`<line class="grid" x1="${x(i)}" x2="${x(i)}" y1="${MT}" y2="${MT+PH}" opacity=".5"/><text class="ax" x="${x(i)}" y="${H-6}" text-anchor="middle">${span>800?"’"+lab.slice(2):axMonth(lab)}</text>`}}lastLab=lab});
+  let c="";
+  B.forEach((b,i)=>{const col=b.c>=b.o?C.up:C.down;const xc=x(i).toFixed(1);
+    c+=`<line x1="${xc}" x2="${xc}" y1="${y(b.h).toFixed(1)}" y2="${y(b.l).toFixed(1)}" stroke="${col}" stroke-width="1"/>`;
+    const y1=y(Math.max(b.o,b.c)),y2=y(Math.min(b.o,b.c));c+=`<rect x="${(x(i)-bw/2).toFixed(1)}" y="${y1.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1,y2-y1).toFixed(1)}" fill="${col}"/>`});
+  let f="";if(fit){f=`<path class="fit" d="${B.map((b,i)=>(i?"L":"M")+x(i).toFixed(1)+" "+y(fit.f(yrs(b))).toFixed(1)).join("")}"/>`}
+  let xh="";const ci=state.ci!=null&&state.ci<n?state.ci:null;
+  if(ci!=null)xh=`<line class="xh" x1="${x(ci)}" x2="${x(ci)}" y1="${MT}" y2="${MT+PH}"/>`;
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${tr("candleAria")}">${g}${c}${f}${xh}<rect class="hit" x="${ML}" y="${MT}" width="${PW}" height="${PH}" fill="transparent"/></svg>`;
+  el._geo={ML,PW,n};
+  const b=B[ci!=null?ci:n-1];const lbl=state.tf==="d"?b.d:state.tf==="w"?`${b.d}〜${b.last.slice(5)}`:b.d.slice(0,7);
+  // always two rows, so the chart below never shifts
+  $("cread").innerHTML=`<div class="rrow"><b>${lbl}</b><span>${tr("cl")} <b>${px(b.c)}</b></span>${fit?`<span>${tr("fitLine")} ${px(fit.f(yrs(b)))}</span>`:""}</div><div class="rrow"><span>${tr("op")} ${px(b.o)}</span><span>${tr("hi")} ${px(b.h)}</span><span>${tr("lo")} ${px(b.l)}</span></div>`;
+  // fit facts
+  if(fit){const lastB=B[n-1];const dev=lastB.c/fit.f(yrs(lastB))-1;
+    $("cfit").innerHTML=`<div class="fact wide"><div class="l">${tr("fitCurve")}</div><div class="v eq">y = ${fit.a.toPrecision(4)}·e<sup>${fit.b.toFixed(4)}x</sup></div><div class="s">${tr("fitX")}</div></div>
+     <div class="fact"><div class="l">${tr("fitAnn")}</div><div class="v ${cls(fit.b)}">${pct(Math.exp(fit.b)-1)}</div><div class="s">e<sup>b</sup> − 1</div></div>
+     <div class="fact"><div class="l">${tr("r2")}</div><div class="v">${fit.r2.toFixed(3)}</div><div class="s">${tr("r2s")}</div></div>
+     <div class="fact"><div class="l">${tr("fitDev")}</div><div class="v ${cls(dev)}">${pct(dev)}</div><div class="s">${tr("fitLine")} $${px(fit.f(yrs(lastB)))}</div></div>`}
+  else $("cfit").innerHTML="";
+  renderCompare(B);
+}
+const tickFmt=v=>String(+v.toPrecision(3));
+function logTicks([a,b]){
+  for(const steps of [[1,2,5],[1,3],[1]]){
+    const out=[];
+    for(let e=Math.floor(Math.log10(a));e<=Math.ceil(Math.log10(b));e++)steps.forEach(s=>{const v=+(s*10**e).toPrecision(3);if(v>=a&&v<=b)out.push(v)});
+    if(out.length<=8||steps.length===1)return out;
+  }
+}
+
+/* ---------- tab 2: distribution ---------- */
+function monthly(){
+  const m=[];let key=null;
+  DAYS.forEach(x=>{const k=x.d.slice(0,7);if(k!==key){m.push({k,a:x.a,last:x.d});key=k}else{m[m.length-1].a=x.a;m[m.length-1].last=x.d}});
+  const rets=[];for(let i=1;i<m.length;i++)rets.push({k:m[i].k,r:m[i].a/m[i-1].a-1});
+  // the latest month is complete only once the next month has started (New York date)
+  const nyNow=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit"}).format(new Date()).slice(0,7);
+  let cur=null;if(rets.length&&rets[rets.length-1].k>=nyNow)cur=rets.pop();
+  return{rets,cur};
+}
+function renderDist(){
+  const {rets,cur}=monthly();if(!rets.length)return;
+  const rs=rets.map(x=>x.r);const n=rs.length;
+  const mean=d3.mean(rs), med=d3.median(rs), geo=Math.exp(d3.mean(rs,r=>Math.log(1+r)))-1, sd=d3.deviation(rs);
+  $("dstats").innerHTML=`<div class="fact"><div class="l">${tr("mean")}</div><div class="v ${cls(mean)}">${pct(mean,2)}</div><div class="s">${tr("monthly")}</div></div>
+   <div class="fact"><div class="l">${tr("median")}</div><div class="v ${cls(med)}">${pct(med,2)}</div><div class="s">${tr("monthly")}</div></div>
+   <div class="fact"><div class="l">${tr("geo")}</div><div class="v ${cls(geo)}">${pct(geo,2)}</div><div class="s">${tr("annual")} ${pct((1+geo)**12-1)}</div></div>
+   <div class="fact"><div class="l">${tr("months")}</div><div class="v">${n}</div><div class="s">${rets[0].k.slice(2).replace("-","/")}〜${rets[n-1].k.slice(2).replace("-","/")}<br>σ ${pctAbs(sd)}</div></div></div>`;
+  // bins of 2.5%
+  const w=.025, b0=Math.floor(Math.min(d3.min(rs),cur?cur.r:0)/w), b1=Math.floor(Math.max(d3.max(rs),cur?cur.r:0)/w);
+  const bins=[];for(let b=b0;b<=b1;b++)bins.push({lo:b*w,hi:(b+1)*w,c:0,ms:[]});
+  rets.forEach(x=>{const i=Math.floor(x.r/w)-b0;bins[i].c++;bins[i].ms.push(x)});
+  const curBin=cur?Math.floor(cur.r/w)-b0:-1;
+  const el=$("dchart");const W=Math.max(300,el.clientWidth), H=Math.round(Math.min(360,W*.72));
+  const ML=26,MR=6,MT=16,MB=24, PW=W-ML-MR, PH=H-MT-MB;
+  const mx=d3.max(bins,b=>b.c)||1, y=d3.scaleLinear().domain([0,mx*1.12+1]).nice(4).range([MT+PH,MT]);
+  const band=PW/bins.length, bw=Math.max(2,band-2);
+  let g="";y.ticks(4).filter(Number.isInteger).forEach(v=>{g+=`<line class="grid" x1="${ML}" x2="${ML+PW}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${ML-5}" y="${y(v)+4}" text-anchor="end">${v}</text>`});
+  const lstep=band*4<34?20:10;
+  bins.forEach((b,i)=>{const xx=ML+i*band;const v=Math.round(b.lo*1000)/10;if(v%lstep===0)g+=`<text class="ax" x="${xx}" y="${H-6}" text-anchor="middle">${v>0?"+":""}${v}%</text><line class="grid" x1="${xx}" x2="${xx}" y1="${MT+PH}" y2="${MT+PH+4}"/>`;
+    if(b.lo===0)g+=`<line x1="${xx}" x2="${xx}" y1="${MT}" y2="${MT+PH}" stroke="${C.muted}" stroke-dasharray="2 3"/>`});
+  let bars="";bins.forEach((b,i)=>{const xx=ML+i*band+(band-bw)/2;const hb=y(0)-y(b.c);const isCur=i===curBin;const sel=state.di===i;
+    const col=isCur?C.ink:b.lo<0?C.histNeg:C.hist;
+    if(b.c)bars+=`<rect x="${xx.toFixed(1)}" y="${y(b.c).toFixed(1)}" width="${bw.toFixed(1)}" height="${hb.toFixed(1)}" rx="1.5" fill="${col}" opacity="${sel||state.di==null?1:.45}"/>`;
+    if(b.c&&band>=11)bars+=`<text class="ax" x="${(xx+bw/2).toFixed(1)}" y="${(y(b.c)-3).toFixed(1)}" text-anchor="middle">${b.c}</text>`;
+    if(isCur)bars+=`<path d="M${(xx+bw/2).toFixed(1)} ${(y(b.c)-(b.c&&band>=11?14:4)).toFixed(1)} l-5 -7 h10 z" fill="${C.ink}"/>`});
+  const gx=ML+((geo-b0*w)/w)*band;
+  const gl=`<line x1="${gx.toFixed(1)}" x2="${gx.toFixed(1)}" y1="${MT}" y2="${MT+PH}" stroke="${C.ink}" stroke-width="1.5" stroke-dasharray="5 3"/><text class="ax" x="${(gx+5).toFixed(1)}" y="${MT+9}" style="fill:var(--ink);font-weight:700">${tr("geoLine")} ${pct(geo,2)}</text>`;
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${tr("distAria")}">${g}${bars}${gl}<rect class="hit" x="${ML}" y="${MT}" width="${PW}" height="${PH}" fill="transparent"/></svg>`;
+  el._geo={ML,PW,n:bins.length,bins};
+  const show=state.di!=null&&bins[state.di]?bins[state.di]:null;
+  // below the chart, so the chart never moves; every month in the bar, oldest first, with its return
+  $("dread").innerHTML=show?`<div class="dhead"><b>${pct(show.lo)} 〜 ${pct(show.hi)}</b><span>${tr("nMonths",show.c)}（${(show.c/n*100).toFixed(1)}%）</span></div>${show.ms.length?`<div class="dmonths">${show.ms.map(m=>`<span><i>${m.k.replace("-","/")}</i>${pct(m.r)}</span>`).join("")}</div>`:""}`
+    :cur?`<div class="dhead"><b>${tr("thisMonth",cur.k.replace("-","/"))}</b><span>${pct(cur.r)}　${tr("thisBar")}</span></div><div class="dprob">${(()=>{const k=cur.r<0?rs.filter(r=>r<=cur.r).length:rs.filter(r=>r>=cur.r).length;return tr(cur.r<0?"probLE":"probGE",(k/n*100).toFixed(1),k,n)})()}</div>`:`<div class="dhead"><span>${tr("tapBar")}</span></div>`;
+  renderKelly(rs);
+  // multiples
+  const ys=[1,5,10,15,20];
+  $("msub").textContent=tr("msub",pct(geo,2),pct((1+geo)**12-1));
+  $("mtable").innerHTML=`<thead><tr><th>${tr("holdPeriod")}</th><th>${tr("multiple")}</th><th>${tr("formula")}</th></tr></thead><tbody>${ys.map(k=>`<tr><td class="k">${tr("yearsN",k)}</td><td>${mult((1+geo)**(12*k))}</td><td class="k">(1${geo<0?"−":"+"}${Math.abs(geo*100).toFixed(2)}%)<sup>${12*k}</sup></td></tr>`).join("")}</tbody>`;
+}
+
+/* ---------- Kelly ---------- */
+// Expected log growth per month with a fraction f of capital in SOXL, rebalanced monthly, over the historical months.
+const kGrowth=(rs,f)=>{let s=0;for(const r of rs){const x=1+f*r;if(x<=0)return -Infinity;s+=Math.log(x)}return s/rs.length};
+const LEV=3; // SOXL: 3x the semiconductor index
+function renderKelly(rs){
+  const n=rs.length, wins=rs.filter(r=>r>0), loss=rs.filter(r=>r<=0);
+  const p=wins.length/n, aw=d3.mean(wins)||0, al=-(d3.mean(loss)||0), worst=d3.min(rs);
+  // allocation from 0% upward in 0.01% steps; the optimum is where expected log growth peaks
+  let best=0,bg=-Infinity;
+  for(let k=0;k<=100000;k++){const f=k/10000,g=kGrowth(rs,f);if(!isFinite(g))break;if(g>bg){bg=g;best=f}}
+  const ann=f=>Math.exp(12*kGrowth(rs,f))-1, half=best/2, x=v=>(v*LEV).toFixed(2)+tr("x");
+  $("ksub").textContent=tr("nMonths",rs.length);
+  $("kfacts").innerHTML=`<div class="fact"><div class="l">${tr("winRate")}</div><div class="v">${(p*100).toFixed(2)}%</div><div class="s">${wins.length} / ${tr("nMonths",n)}</div></div>
+   <div class="fact"><div class="l">${tr("avgWin")}</div><div class="v pos">${(aw*100).toFixed(2)}%</div></div>
+   <div class="fact"><div class="l">${tr("avgLoss")}</div><div class="v neg">${(al*100).toFixed(2)}%</div></div>
+   <div class="fact"><div class="l">${tr("kellyOpt")}</div><div class="v">${(best*100).toFixed(1)}%</div><div class="s">${tr("vsNdx")} ${x(best)}</div></div>
+   <div class="fact"><div class="l">${tr("halfKelly")}</div><div class="v">${(half*100).toFixed(1)}%</div><div class="s">${tr("vsNdx")} ${x(half)}</div></div>
+   <div class="fact"><div class="l">${tr("worstMonthT")}</div><div class="v neg">${(worst*100).toFixed(1)}%</div></div>`;
+  const rows=[[.5,""],[2/3,""],[half,tr("halfKelly")],[1,""],[best,tr("kellyOpt")]].sort((a,b)=>a[0]-b[0]);
+  $("ktable").innerHTML=`<thead><tr><th>${tr("vsNdx")}</th><th>${tr("tqqqRatio")}</th><th>${tr("annGrowth")}</th><th>${tr("worstMonth")}</th></tr></thead><tbody>${rows.map(([f,l])=>`<tr${l?' class="hl"':""}><td>${x(f)}${l?`<small>${l}</small>`:""}</td><td>${(f*100).toFixed(1)}%</td><td>${pct(ann(f))}</td><td>${pct(f*worst)}</td></tr>`).join("")}</tbody>`;
+  // curve: growth against semiconductor-index exposure
+  const el=$("kchart");const W=Math.max(300,el.clientWidth), H=Math.round(Math.min(300,W*.68));
+  const ML=44,MR=10,MT=10,MB=26, PW=W-ML-MR, PH=H-MT-MB;
+  const fmax=Math.min(best*1.6,1/Math.abs(worst)-.005);
+  const pts=[];for(let f=0;f<=fmax+1e-9;f+=fmax/200){const g=kGrowth(rs,f);if(isFinite(g))pts.push([f,Math.exp(12*g)-1])}
+  const X=d3.scaleLinear().domain([0,fmax*LEV]).range([ML,ML+PW]);
+  const Y=d3.scaleLinear().domain([Math.min(0,d3.min(pts,q=>q[1])),d3.max(pts,q=>q[1])]).nice().range([MT+PH,MT]);
+  let g="";Y.ticks(5).forEach(v=>{g+=`<line class="grid" x1="${ML}" x2="${ML+PW}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${ML-6}" y="${Y(v)+4}" text-anchor="end">${Math.round(v*100)}%</text>`});
+  X.ticks(6).forEach(v=>{g+=`<text class="ax" x="${X(v)}" y="${H-8}" text-anchor="middle">${v}${tr("x")}</text>`});
+  const line=`<path d="${pts.map((q,i)=>(i?"L":"M")+X(q[0]*LEV).toFixed(1)+" "+Y(q[1]).toFixed(1)).join("")}" fill="none" stroke="${C.tqqq}" stroke-width="2.2"/>`;
+  // reference marks: thin solid pink lines (selection uses the common white dashes); labels sit on the side away from the neighbouring mark
+  const mark=(f,lab,ty,left)=>{const xx=X(f*LEV);return`<line x1="${xx}" x2="${xx}" y1="${MT}" y2="${MT+PH}" stroke="${C.tqqq}" stroke-width="1.5" opacity=".45"/><circle cx="${xx}" cy="${Y(ann(f))}" r="4" fill="${C.tqqq}" stroke="var(--panel)" stroke-width="1.5"/><text class="ax" x="${left?xx-5:xx+5}" y="${ty}" text-anchor="${left?"end":"start"}" style="fill:var(--ink2);font-weight:700">${lab}</text>`};
+  const show3=Math.abs(best-1)>.05&&Math.abs(half-1)>.05;
+  let mk=mark(half,tr("half"),MT+10,half<1)+mark(best,tr("kelly"),MT+10,best<1&&half>=1);if(show3)mk+=mark(1,tr("x3"),MT+PH-6,false);
+  // the selected position: the same white dashes as every other chart
+  const sel=state.ki;let xh="";if(sel!=null&&pts[sel]){const sx=X(pts[sel][0]*LEV);xh=`<line class="xh" x1="${sx}" x2="${sx}" y1="${MT}" y2="${MT+PH}"/><circle cx="${sx}" cy="${Y(pts[sel][1])}" r="4.5" fill="${C.ink}" stroke="var(--panel)" stroke-width="1.5"/>`}
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${tr("expoAria")}">${g}${line}${mk}${xh}<rect class="hit" x="${ML}" y="${MT}" width="${PW}" height="${PH}" fill="transparent"/></svg>`;
+  el._geo={ML,PW,n:pts.length,step:true};
+  const q=sel!=null&&pts[sel]?pts[sel]:[best,ann(best)];
+  const nw=t=>`<span style="white-space:nowrap">${t}</span>`;
+  $("kread").innerHTML=[nw(`${tr("vsNdx")} <b>${x(q[0])}</b>（SOXL ${(q[0]*100).toFixed(1)}%）`),nw(`${tr("annGrowth")} <b>${pct(q[1])}</b>`),nw(`${tr("worstMonth")} <b>${pct(q[0]*worst)}</b>`)].join("　");
+}
+
+/* ---------- tab 3: holding period ---------- */
+const SYMS=[["SOXX","qqq"],["SOXL","tqqq"]];
+function holdStats(mode){
+  const out={};
+  SYMS.forEach(([s])=>{
+    const Y=D.years[s];const thisYear=new Date().getFullYear();
+    const years=Object.keys(Y).map(Number).filter(y=>y<thisYear);
+    const res=[];
+    for(let n=1;n<=10;n++){let sum=0,cnt=0;
+      years.forEach(y=>{const e=Y[y+n];if(!e||y+n>=thisYear)return;
+        if(mode==="lh"){if(!Y[y].full)return;sum+=e.hi/Y[y].lo;cnt++}
+        else{sum+=e.end/Y[y].end;cnt++}});
+      const m=cnt?sum/cnt:null;res.push({n,m,cnt,cagr:m?m**(1/n)-1:null})}
+    const first=years.find(y=>mode==="ee"||Y[y].full);
+    out[s]={res,first,last:Math.max(...years)};
+  });
+  const t=out.SOXL.res.filter(r=>r.m);out.fit=expFit(t.map(r=>r.n),t.map(r=>r.m));
+  return out;
+}
+function lineChart(el,read,{xs,series,yfmt,ylab,sel}){
+  const W=Math.max(300,el.clientWidth), H=Math.round(Math.min(340,W*.75));
+  const ML=44,MR=44,MT=10,MB=26, PW=W-ML-MR, PH=H-MT-MB;
+  const vals=series.flatMap(s=>s.vals.filter(v=>v!=null&&isFinite(v)));
+  const y=d3.scaleLinear().domain([Math.min(0,d3.min(vals)),d3.max(vals)]).nice().range([MT+PH,MT]);
+  const x=i=>ML+(i/(xs.length-1))*PW;
+  let g="";y.ticks(5).forEach(v=>{g+=`<line class="grid" x1="${ML}" x2="${ML+PW}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${ML-6}" y="${y(v)+4}" text-anchor="end">${yfmt(v)}</text>`});
+  xs.forEach((v,i)=>{g+=`<text class="ax" x="${x(i)}" y="${H-8}" text-anchor="middle">${v}</text>`});
+  g+=`<text class="ax" x="${ML+PW/2}" y="${H+8}" text-anchor="middle">${ylab}</text>`;
+  let p="";series.forEach(s=>{let d;
+    if(s.fn){ // a fitted curve: drawn from its formula at fine steps, not joined point to point
+      const pts=[];const n0=xs.length-1;for(let k=0;k<=n0*20;k++){const i=k/20;pts.push((k?"L":"M")+x(i).toFixed(1)+" "+y(s.fn(xs[0]+i)).toFixed(1))}d=pts.join("");
+    }else d=s.vals.map((v,i)=>v==null?null:[x(i),y(v)]).reduce((acc,pt)=>{if(!pt)return acc+"|";return acc+(acc===""||acc.endsWith("|")?"M":"L")+pt[0].toFixed(1)+" "+pt[1].toFixed(1)},"").replace(/\|/g,"");
+    p+=`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.dash?1.6:2.2}" ${s.dash?'stroke-dasharray="6 4"':""} stroke-linejoin="round" stroke-linecap="round"/>`;
+    s.vals.forEach((v,i)=>{if(v!=null&&!s.dash)p+=`<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="${sel===i?4.5:2.6}" fill="${s.color}" stroke="var(--panel)" stroke-width="1.5"/>`});
+    const li=s.vals.length-1;if(!s.dash&&s.vals[li]!=null)p+=`<text x="${ML+PW+6}" y="${y(s.vals[li])+4}" class="ax" style="fill:var(--ink2);font-weight:700">${s.name}</text>`});
+  // keep end labels from overlapping
+  let xh="";if(sel!=null)xh=`<line class="xh" x1="${x(sel)}" x2="${x(sel)}" y1="${MT}" y2="${MT+PH}"/>`;
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H+12}" role="img">${g}${p}${xh}<rect class="hit" x="${ML}" y="${MT}" width="${PW}" height="${PH}" fill="transparent"/></svg>`;
+  el._geo={ML,PW,n:xs.length,step:true};
+  const i=sel!=null?sel:xs.length-1;
+  read.innerHTML=`<b>${tr("yearsN",xs[i])}</b>　`+series.map(s=>`${s.name} <b>${s.vals[i]==null?"—":yfmt(s.vals[i],true)}</b>`).join("　");
+}
+function declutter(svgEl){
+  // nudge right-edge labels apart (at least 12px)
+  const t=[...svgEl.querySelectorAll('text[style*="font-weight:700"]')].map(e=>({e,y:+e.getAttribute("y")})).sort((a,b)=>a.y-b.y);
+  for(let i=1;i<t.length;i++)if(t[i].y-t[i-1].y<12){t[i].y=t[i-1].y+12;t[i].e.setAttribute("y",t[i].y)}
+}
+function renderHold(){
+  const S=holdStats(state.hm);const xs=[...Array(10)].map((_,i)=>i+1);const sel=state.hi;
+  const fitVals=S.fit?xs.map(n=>S.fit.f(n)):xs.map(()=>null);
+  const ser=SYMS.map(([s,k])=>({name:s,color:C[k],vals:S[s].res.map(r=>r.m)})).concat([{name:tr("fitName"),color:C.ink,vals:fitVals,dash:true,fn:S.fit?S.fit.f:null}]);
+  lineChart($("hchart1"),$("hread1"),{xs,series:ser,yfmt:(v,full)=>full?mult(v):v+tr("x"),ylab:tr("holdYears"),sel});
+  declutter($("hchart1").querySelector("svg"));
+  const ser2=SYMS.map(([s,k])=>({name:s,color:C[k],vals:S[s].res.map(r=>r.cagr)}));
+  lineChart($("hchart2"),$("hread2"),{xs,series:ser2,yfmt:(v,full)=>full?pct(v):Math.round(v*100)+"%",ylab:tr("holdYears"),sel});
+  declutter($("hchart2").querySelector("svg"));
+  const sw=k=>`<i style="background:${C[k]}"></i>`;
+  $("hleg1").innerHTML=SYMS.map(([s,k])=>`<span>${sw(k)}${s}</span>`).join("")+(S.fit?`<span><i class="dash"></i>${tr("fitName")} <span class="eq">y = ${S.fit.a.toFixed(4)}e<sup>${S.fit.b.toFixed(4)}x</sup>　R² = ${S.fit.r2.toFixed(4)}</span></span>`:"");
+  $("hleg2").innerHTML=SYMS.map(([s,k])=>`<span>${sw(k)}${s}</span>`).join("");
+  const lh=state.hm==="lh";
+  $("hsub1").textContent=lh?tr("lhSub"):tr("eeSub");
+  $("hsub3").textContent="";
+  $("htable1").innerHTML=`<thead><tr><th>${tr("yearCol")}</th>${SYMS.map(([s])=>`<th>${s}</th>`).join("")}<th>${tr("fitCol")}</th></tr></thead><tbody>${xs.map((n,i)=>`<tr${sel===i?' class="hl"':""}><td class="k">${tr("yearsN",n)}</td>${SYMS.map(([s])=>{const r=S[s].res[i];return`<td>${r.m==null?"—":r.m.toFixed(2)}</td>`}).join("")}<td>${fitVals[i]==null?"—":fitVals[i].toFixed(2)}</td></tr>`).join("")}</tbody>`;
+  $("htable2").innerHTML=`<thead><tr><th>${tr("yearCol")}</th>${SYMS.map(([s])=>`<th>${s}</th>`).join("")}</tr></thead><tbody>${xs.map((n,i)=>`<tr${sel===i?' class="hl"':""}><td class="k">${tr("yearsN",n)}</td>${SYMS.map(([s])=>`<td>${pct(S[s].res[i].cagr)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+}
+
+/* ---------- render ---------- */
+function renderControls(){
+  document.querySelectorAll("#tview button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tab===state.tab));
+  document.querySelectorAll("#tf button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tf===state.tf));
+  document.querySelectorAll("#scale button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.sc===state.sc));
+  document.querySelectorAll("#hmode button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.hm===state.hm));
+  renderRangeButtons();
+}
+function renderTab(){
+  ["chart","dist","hold"].forEach(t=>$("t-"+t).hidden=state.tab!==t);
+  if(D)renderPeers();
+  if(state.tab==="chart")renderCandles();else if(state.tab==="dist")renderDist();else renderHold();
+}
+function renderAll(){
+  readColors();renderControls();
+  if(!D)return;
+  $("app").hidden=false;$("empty").hidden=true;
+  renderStatus();renderPrice();renderTab();
+}
+
+/* ---------- load ---------- */
+let loading=false;
+// Live quotes from Finnhub (free key; it is visible in this page). They replace the latest
+// prices and today's bar from the published data, so the refresh button gets the newest values.
+const FINNHUB="dbb211pr01qrv06nsrngdbb211pr01qrv06nsro0";
+function etParts(t){
+  const o={};new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",month:"numeric",day:"numeric",hour:"numeric",minute:"numeric",hourCycle:"h23"})
+    .formatToParts(new Date(t*1000)).forEach(x=>{o[x.type]=+x.value});return o;
+}
+async function liveQuotes(d){
+  const syms=["SOXL","SOXX"],ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),6000);
+  try{
+    const qs=await Promise.all(syms.map(s=>fetch(`https://finnhub.io/api/v1/quote?symbol=${s}&token=${FINNHUB}`,{cache:"no-store",signal:ctl.signal}).then(r=>r.ok?r.json():null).catch(()=>null)));
+    const Q={};let newest=0;
+    qs.forEach((q,i)=>{
+      if(!q||!(q.c>0)||!q.t)return;
+      const e=etParts(q.t),n=e.year*10000+e.month*100+e.day,mins=e.hour*60+e.minute,date=`${MON[e.month-1]} ${e.day}, ${e.year}`;
+      const open=mins>=570&&mins<960;
+      Q[syms[i]]={q,n};newest=Math.max(newest,q.t);
+      d.quotes=d.quotes||{};
+      d.quotes[syms[i]]={price:q.c,prev:q.pc,high:q.h,low:q.l,
+        time:open?`${date} ${(e.hour%12)||12}:${String(e.minute).padStart(2,"0")} ${e.hour<12?"AM":"PM"} ET`:`Closed at ${date}`};
+    });
+    const T=Q.SOXL;
+    if(T&&T.q.o>0){
+      const last=d.daily[d.daily.length-1],q=T.q;
+      const row=[T.n,q.o,Math.max(q.h,q.c),Math.min(q.l,q.c),q.c,q.c,Q.SOXX&&Q.SOXX.n===T.n?Q.SOXX.q.c:(T.n===last[0]?last[6]:null)];
+      if(T.n>last[0])d.daily.push(row);else if(T.n===last[0])d.daily[d.daily.length-1]=row;
+    }
+    if(newest){const iso=new Date(newest*1000).toISOString().replace(/\.\d+Z$/,"Z");if(!d.updatedAt||iso>d.updatedAt)d.updatedAt=iso}
+  }finally{clearTimeout(to)}
+}
+// When a newer version of the app is published, reload to pick it up (the version is the
+// service worker's cache name; bump both together).
+const APP_VER="soxl-v1";
+async function newerApp(){
+  try{const t=await(await fetch("sw.js?ts="+Date.now(),{cache:"no-store"})).text();const m=t.match(/CACHE = "([^"]+)"/);
+    // at most one reload per new version, in case the page itself is still served from a cache
+    if(m&&m[1]!==APP_VER&&sessionStorage.getItem("reloadedFor")!==m[1]){sessionStorage.setItem("reloadedFor",m[1]);location.reload();return true}}catch(e){}
+  return false;
+}
+async function load(manual){
+  if(await newerApp())return;
+  if(loading)return;loading=true;$("refresh").classList.add("spin");
+  try{
+    const r=await fetch("data/soxl.json?ts="+Date.now(),{cache:"no-store"});
+    if(r.status===404)throw new Error("nodata");
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    const d=await r.json();
+    if(!d||!Array.isArray(d.daily)||!d.years)throw new Error("bad");
+    try{await liveQuotes(d)}catch(e){}
+    if(!D||d.updatedAt!==D.updatedAt||manual){setData(d);renderAll()}else renderStatus();
+  }catch(e){
+    if(!D){$("empty").innerHTML=e.message==="nodata"?tr("noData"):tr("loadFail");$("status").textContent=tr("noDataShort")}
+  }finally{loading=false;$("refresh").classList.remove("spin")}
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.ndx!==undefined){location.href="sox/";return}
+  if(b.dataset.tab){state.tab=b.dataset.tab;store.set("tab",state.tab);renderControls();renderTab();return}
+  if(b.dataset.tf){state.tf=b.dataset.tf;store.set("tf",state.tf);state.ci=null;renderControls();renderCandles();return}
+  if(b.dataset.sc){state.sc=b.dataset.sc;store.set("sc",state.sc);renderControls();renderCandles();return}
+  if(b.dataset.rg){state.range[state.tf]=b.dataset.rg;store.set("r_"+state.tf,b.dataset.rg);state.ci=null;renderControls();renderCandles();return}
+  if(b.dataset.hm){state.hm=b.dataset.hm;store.set("hm",state.hm);renderControls();renderHold();return}
+  if(b.id==="refresh")load(true);
+});
+// scrub: candles, histogram and line charts all map the pointer to the nearest index
+// Selecting a point: tap (or click) selects; sliding a finger sideways moves the selection;
+// a vertical swipe scrolls the page and leaves the selection as it is.
+function scrub(el,onIndex,onLeave){
+  let t=null;
+  const at=e=>{const g=el._geo,svg=el.querySelector("svg");if(!g||!svg)return;const r=svg.getBoundingClientRect();const sx=(e.clientX-r.left)*(svg.viewBox.baseVal.width/r.width);
+    const f=(sx-g.ML)/g.PW;const i=g.step?Math.round(f*(g.n-1)):Math.floor(f*g.n);onIndex(Math.max(0,Math.min(g.n-1,i)))};
+  el.addEventListener("pointerdown",e=>{if(e.target.closest(".hit"))t={x:e.clientX,y:e.clientY,id:e.pointerId,slide:false}});
+  el.addEventListener("pointermove",e=>{
+    if(e.pointerType==="mouse"&&!t){at(e);return}
+    if(!t||e.pointerId!==t.id)return;
+    const dx=e.clientX-t.x,dy=e.clientY-t.y;
+    if(!t.slide&&Math.abs(dx)>6&&Math.abs(dx)>Math.abs(dy))t.slide=true;
+    if(t.slide)at(e);
+  });
+  el.addEventListener("pointerup",e=>{
+    if(t&&e.pointerId===t.id&&(t.slide||Math.hypot(e.clientX-t.x,e.clientY-t.y)<10))at(e);
+    t=null;
+  });
+  el.addEventListener("pointercancel",()=>{t=null});
+}
+scrub($("cchart"),i=>{if(i!==state.ci){state.ci=i;renderCandles()}},()=>{state.ci=null;renderCandles()});
+scrub($("dchart"),i=>{if(i!==state.di){state.di=i;renderDist()}},()=>{state.di=null;renderDist()});
+scrub($("pchart"),i=>{if(i!==state.pi){state.pi=i;renderCandles()}},()=>{state.pi=null;renderCandles()});
+scrub($("kchart"),i=>{if(i!==state.ki){state.ki=i;renderDist()}},()=>{state.ki=null;renderDist()});
+scrub($("hchart1"),i=>{if(i!==state.hi){state.hi=i;renderHold()}},()=>{state.hi=null;renderHold()});
+scrub($("hchart2"),i=>{if(i!==state.hi){state.hi=i;renderHold()}},()=>{state.hi=null;renderHold()});
+// a tap outside the charts clears the selection (a swipe to scroll does not)
+let tapOut=null;
+document.addEventListener("pointerdown",e=>{tapOut=e.target.closest(".chart")?null:{x:e.clientX,y:e.clientY,id:e.pointerId}},true);
+document.addEventListener("pointercancel",()=>{tapOut=null},true);
+document.addEventListener("pointerup",e=>{
+  const t=tapOut;tapOut=null;
+  if(!t||e.pointerId!==t.id||Math.hypot(e.clientX-t.x,e.clientY-t.y)>=10)return;
+  if(state.ci==null&&state.di==null&&state.hi==null&&state.ki==null&&state.pi==null)return;
+  state.ci=state.di=state.hi=state.ki=state.pi=null;
+  if(D)renderTab();
+},true);
+let rt;new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(()=>{if(D)renderTab()},80)}).observe($("app"));
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")load(false)});
+setInterval(()=>{if(document.visibilityState==="visible")load(false)},5*60*1000);
+setInterval(()=>{if(D)renderStatus()},60*1000);
+$("lang").addEventListener("click",e=>{const b=e.target.closest("[data-lang]");if(!b||b.dataset.lang===LANG)return;LANG=b.dataset.lang;try{localStorage.setItem("lang",LANG)}catch(e){}applyLang();renderAll()});
+applyLang();renderAll();load(false);
+if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}
+</script>
+<script src="../../fear-index/suite.js"></script>
+<script>window.Suite&&Suite.foot(".foot.lab");window.Suite&&Suite.mount({hide:["#app","#tview"],after:"#app"})</script>
+</body>
+</html>

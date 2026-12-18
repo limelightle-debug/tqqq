@@ -34,8 +34,11 @@ jobs:
           timeout 300 python scripts/update_tqqq.py || echo "update failed; trying again next time"
           # the Nasdaq 100 page (ndx/): stocks, weights and the index
           timeout 480 python scripts/update_ndx.py || echo "ndx update failed; trying again next time"
-          git add data/
+          # the SOXL app (soxl/): SOXL and SOXX, then the semiconductor page (soxl/sox/)
+          timeout 300 python scripts/update_soxl.py || echo "soxl update failed; trying again next time"
+          timeout 300 python scripts/update_sox.py || echo "sox update failed; trying again next time"
+          git add data/ soxl/data/
           if ! git diff --cached --quiet; then
-            git commit -q -m "data: update TQQQ and Nasdaq 100"
+            git commit -q -m "data: update TQQQ, Nasdaq 100 and SOXL"
             git pull -q --rebase origin main && git push -q || echo "push failed; trying again next time"
           fi
