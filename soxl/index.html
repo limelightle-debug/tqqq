@@ -295,9 +295,9 @@ const RANGES={d:[["3M","r3M",63],["6M","r6M",126],["1Y","r1Y",252],["2Y","r2Y",5
 const DEF_RANGE={d:"6M",w:"2Y",m:"ALL"};
 // a link may open a tab with ?tab=
 (()=>{const t=new URLSearchParams(location.search).get("tab");if(t)store.set("tab",t)})();
-const state={tab:store.get("tab","chart"),tf:store.get("tf","d"),sc:store.get("sc","lin"),range:{d:store.get("r_d",DEF_RANGE.d),w:store.get("r_w",DEF_RANGE.w),m:store.get("r_m",DEF_RANGE.m)},hm:store.get("hm","lh"),ci:null,di:null,hi:null,ki:null,pi:null};
+const state={tab:store.get("tab","chart"),tf:store.get("tf","m"),sc:store.get("sc","lin"),range:{d:store.get("r_d",DEF_RANGE.d),w:store.get("r_w",DEF_RANGE.w),m:store.get("r_m",DEF_RANGE.m)},hm:store.get("hm","lh"),ci:null,di:null,hi:null,ki:null,pi:null};
 if(!["chart","dist","hold"].includes(state.tab))state.tab="chart";
-if(!RANGES[state.tf])state.tf="d";
+if(!RANGES[state.tf])state.tf="m";
 let D=null, DAYS=[], C={};
 
 /* ---------- data ---------- */
@@ -679,7 +679,7 @@ async function liveQuotes(d){
 }
 // When a newer version of the app is published, reload to pick it up (the version is the
 // service worker's cache name; bump both together).
-const APP_VER="soxl-v3";
+const APP_VER="soxl-v4";
 async function newerApp(){
   try{const t=await(await fetch("sw.js?ts="+Date.now(),{cache:"no-store"})).text();const m=t.match(/CACHE = "([^"]+)"/);
     // at most one reload per new version, in case the page itself is still served from a cache
