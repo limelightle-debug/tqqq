@@ -407,7 +407,7 @@ const I18N={
   sum:"合計",sumEq:p=>`（＝指数加重・${p}）`,none:"該当なし",push:"押し上げ",drag:"押し下げ",other:"その他",top10:"上位10社",top20s:"上位20社",rest:n=>`残り${n}社`,rankBelow:r=>`${r}位以下`,whTicker:"銘柄",whWeight:"構成比率",
   ym:k=>{const[y,m]=k.split("-");return`${y}年${+m}月`},rLoading:"順位の履歴を読み込んでいます…",rAria:"時価総額上位20社の順位推移",up:"上昇",down:"下落",flat:"横ばい",rKeyNote:n=>`${n}年前（上場時）と比べて3位以上の変化`,
   rSel:(t,ym,f,c,ym2,m)=>`<b>${t}</b>　${ym} ${f}位 → 現在 ${c}位${m!=null?`（${ym2}は${m}位）`:""}`,rankOf:ym=>`${ym}の順位`,newest:"最新",monthEnd:"月末",rNote:"↑↓は、その月から現在までの順位の変化です。",
-  close:"閉じる",mcap:"時価総額",idxWeight:"指数ウェイト",contribP:p=>`寄与（${p}）`,startW:"期初ウェイト",finviz:t=>`Nasdaq.comで${t}を開く ↗`,showing:s=>`${s}を表示中`,
+  close:"閉じる",mcap:"時価総額",idxWeight:"指数ウェイト",contribP:p=>`寄与（${p}）`,startW:"期初ウェイト",openOn:t=>`Nasdaq.comで${t}を開く ↗`,showing:s=>`${s}を表示中`,
   hintMap:"面積＝指数ウェイト、色＝騰落率。タップで詳細",hintList:p=>`${p}の騰落率順。タップで詳細`,hintWeight:n=>`指数ウェイト：${n}。タップで詳細`,loadFail:"データを読み込めませんでした。通信状況を確認して、しばらくしてから開き直してください。",loadFailShort:"読み込みに失敗しました"},
  en:{tabChart:"Chart",tabDist:"Distribution",tabHold:"Returns",loading:"Loading…",loadingData:"Loading data…",vMap:"Heatmap",vList:"Returns",vWeight:"Index weights",vChart:"Chart",lTitle:"Return ranking",lTop3:"Top 3",lBot3:"Bottom 3",lPeriod:p=>`Period: ${p}`,back:"← Back to all",wTitle:"Nasdaq 100 index weights",top20:"Top 20",allStocks:"All",rTitle:"Market-cap rank history (month-end)",y10:"10Y",y5:"5Y",y3:"3Y",
   tfD:"Daily",tfW:"Weekly",tfM:"Monthly",scLin:"Linear",scLog:"Log",idxTitle:"Nasdaq 100 index",candles:"Candles",contribTitle:"Contribution to the index",contribSub:"Start weight × return (pt)",secTitle:"Sectors",secSub:"Tap to filter",secAll:"All",lordUp:"Best first",lordDn:"Worst first",lab:"Fear Index Research Institute",openTqqq:"Open TQQQ",switchTo:"日本語",
@@ -418,7 +418,7 @@ const I18N={
   sum:"Total",sumEq:p=>` (= index-weighted · ${p})`,none:"None",push:"Lifted",drag:"Dragged",other:"Other",top10:"Top 10",top20s:"Top 20",rest:n=>`Other ${n}`,rankBelow:r=>`#${r} and below`,whTicker:"Stock",whWeight:"Weight",
   ym:k=>{const[y,m]=k.split("-");return`${MONS[m-1]} ${y}`},rLoading:"Loading rank history…",rAria:"Rank history of the top 20 by market cap",up:"Up",down:"Down",flat:"Flat",rKeyNote:n=>`3+ places changed vs ${n} years ago (or listing)`,
   rSel:(t,ym,f,c,ym2,m)=>`<b>${t}</b>　#${f} in ${ym} → #${c} now${m!=null?` (#${m} in ${ym2})`:""}`,rankOf:ym=>`Ranks, ${ym}`,newest:"latest",monthEnd:"month-end",rNote:"↑↓ show the change in rank from that month to now.",
-  close:"Close",mcap:"Market cap",idxWeight:"Index weight",contribP:p=>`Contribution (${p})`,startW:"Start weight",finviz:t=>`Open ${t} on Nasdaq.com ↗`,showing:s=>`Showing ${s}`,
+  close:"Close",mcap:"Market cap",idxWeight:"Index weight",contribP:p=>`Contribution (${p})`,startW:"Start weight",openOn:t=>`Open ${t} on Nasdaq.com ↗`,showing:s=>`Showing ${s}`,
   hintMap:"Area = index weight, colour = return. Tap for details",hintList:p=>`Sorted by ${p} return. Tap for details`,hintWeight:n=>`Index weight: ${n}. Tap for details`,loadFail:"Could not load the data. Check the connection and reopen in a while.",loadFailShort:"Loading failed"}};
 const tr=(k,...a)=>{const v=I18N[LANG][k]??I18N.ja[k];return typeof v==="function"?v(...a):v};
 // times: Japanese in Japan time; English in New York time (the market's), marked ET
@@ -602,7 +602,7 @@ function renderPrice(){
   if(!q||q.price==null){el.hidden=true;return}
   const n=v=>v.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
   const live=/\d:\d/.test(q.time||"");
-  // the quote's own time (finviz gives it in ET, e.g. "Nov 20, 2026 3:20 PM ET"), shown in the reader's zone
+  // the quote's own time (given in ET, e.g. "Nov 20, 2026 3:20 PM ET"), shown in the reader's zone
   const qt=(()=>{const x=String(q.time||"").match(/([A-Z][a-z]{2}) (\d{1,2}), (\d{4}) (\d{1,2}):(\d\d) (AM|PM)/);if(!x)return null;
     const mo="JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(x[1])/3,h=(+x[4]%12)+(x[6]==="PM"?12:0);
     for(const off of [4,5]){const t=new Date(Date.UTC(+x[3],mo,+x[2],h+off,+x[5]));if(nyParts(t).min===h*60+(+x[5]))return t}return null})();
@@ -685,7 +685,7 @@ function renderMap(){
   }
   // Headings and gaps take space out of each box, more so in small ones. Re-run the layout a few
   // times, enlarging each box just enough that its tiles' area matches its index weight.
-  // Industries (finviz's grouping: 半導体, 半導体装置・材料, ...) get their own box, with a heading
+  // Industries (半導体, 半導体装置・材料, ...) get their own box, with a heading
   // when it has room for one. Inside "その他" the second level is the sector instead.
   const indHead=d=>d.depth===2&&d.children&&d.x1-d.x0>=46&&d.y1-d.y0>=42;
   const tm=d3.treemap().size([W,H]).tile(d3.treemapSquarify.ratio(1.15))
@@ -836,7 +836,7 @@ function renderDetail(){
   d.innerHTML=`<div class="dhead"><div><div class="dtk">${s.t}</div><div class="dname">${esc(s.name)}</div><div class="dmeta">${secJa(s.sec)} · ${esc(indJa(s.ind))}</div></div><button type="button" class="x" id="close">${tr("close")}</button></div>
    <div class="dfacts"><span>${tr("mcap")}<b>${fmtCap(s.cap)}</b></span><span>${tr("idxWeight")}<b>${s.w.toFixed(2)}%</b></span><span>${tr("contribP",PLABEL[state.period])}<b>${cv==null?"—":(cv>0?"+":"−")+Math.abs(cv).toFixed(2)+"pt"}</b><small>${tr("startW")} ${sw==null?"—":sw.toFixed(2)+"%"} × ${fmt(val(s.t))}</small></span></div>
    <div class="pgrid">${chips}</div>
-   <a class="dlink" href="https://www.nasdaq.com/market-activity/stocks/${encodeURIComponent(s.t.toLowerCase())}" target="_blank" rel="noopener noreferrer">${tr("finviz",s.t)}</a>`;
+   <a class="dlink" href="https://www.nasdaq.com/market-activity/stocks/${encodeURIComponent(s.t.toLowerCase())}" target="_blank" rel="noopener noreferrer">${tr("openOn",s.t)}</a>`;
   d.hidden=false;
   $("close").onclick=()=>{state.sel=null;renderMapOrList();renderDetail()};
 }
