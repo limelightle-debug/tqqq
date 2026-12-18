@@ -66,8 +66,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .dhl{display:flex;gap:12px;font-size:12px;color:var(--muted)}
 .dhl b{font-family:var(--f-tick);font-stretch:82%;font-size:15px;color:var(--ink);font-weight:700;margin-left:3px}
 .price .meta{font-size:12px;color:var(--muted);width:100%}
-.peers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
-.peer.solo{grid-column:1/-1}
+.peers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}.peers .peer.one{grid-column:1/-1}.peers{gap:10px;margin-top:10px}
 .peer{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .peer .t{font-family:var(--f-tick);font-stretch:82%;font-weight:700;font-size:15px;color:var(--ink2)}
 .peer .v{font-family:var(--f-tick);font-stretch:82%;font-weight:700;font-size:20px;font-variant-numeric:tabular-nums}
@@ -245,7 +244,7 @@ tr.hl td{background:var(--chip)}
      <section class="panel books" data-books="vix:11:15 shippai"></section>
     </section>
 
-    <div class="foot lab"><span class="labname"><img src="icons/lab.jpg" alt="" width="36" height="36"><span data-i18n="lab">恐怖指数研究所</span></span><a href="../" data-i18n="openNdx">TQQQ を開く</a></div>
+    <div class="foot lab"><span class="labname"><img src="icons/lab.jpg" alt="" width="36" height="36"><span data-i18n="lab">恐怖指数研究所</span></span><a href="sox/" data-i18n="openNdx">SOX ヒートマップを開く</a></div>
   </div>
   <div class="empty" id="empty" data-i18n="loadingData">データを読み込んでいます…</div>
 </div>
@@ -260,7 +259,7 @@ const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","De
 const I18N={
  ja:{loading:"読み込み中…",loadingData:"データを読み込んでいます…",tabChart:"チャート",tabDist:"分布",tabHold:"リターン",tfD:"日足",tfW:"週足",tfM:"月足",scLin:"通常",scLog:"対数",hmLH:"年安値 → 年高値",hmEE:"年末 → 年末",
   cmpTitle:"騰落率の比較",cmpSub:"終値・期間の始まりを0%",distTitle:"月次騰落率の分布",multTitle:"幾何平均から計算したリターン倍率",kellyTitle:"ケリー基準",expoTitle:"実効露出と成長率",avgMult:"平均倍率",cagrTitle:"年率（CAGR）",fromMult:"倍率から計算",dataAvgMult:"データ：平均倍率",dataCagr:"データ：年率（CAGR）",
-  lab:"恐怖指数研究所",openNdx:"TQQQ を開く",switchTo:"EN",
+  lab:"恐怖指数研究所",openNdx:"SOX ヒートマップを開く",switchTo:"EN",
   r3M:"3ヶ月",r6M:"6ヶ月",r1Y:"1年",r2Y:"2年",r5Y:"5年",r10Y:"10年",rALL:"全期間",x:"倍",updated:v=>`更新 ${v}`,open:"米国市場 取引中",closed:"米国市場 時間外",stale:"更新が遅れています",
   latest:"最新値",closeOf:d=>`${d}の終値`,high:"高値",low:"安値",prevClose:"前日終値",ath:"上場来高値",yearN:k=>`${k}年`,monthN:m=>`${m}月`,vsPrevYE:"前年末比",vsPrevME:"前月末比",provHigh:n=>`${n}高値（暫定）`,provLow:n=>`${n}安値（暫定）`,
   noPeer:"この期間には SOXX のデータがありません",cmpAria:"SOXL・SOXXの騰落率の比較",start:"起点",candleAria:"SOXLのローソク足チャート",cl:"終",op:"始",hi:"高",lo:"安",fitLine:"近似線",fitCurve:"近似曲線",fitX:"x＝期間の始まりからの年数",fitAnn:"近似の年率",r2:"R²（対数で計算）",r2s:"1に近いほど良い",fitDev:"近似線との差",
@@ -268,15 +267,15 @@ const I18N={
   msub:(m,a)=>`月次 ${m}（年率 ${a}）の複利`,holdPeriod:"保有期間",multiple:"倍率",formula:"計算式",winRate:"勝率",avgWin:"平均勝ち幅",avgLoss:"平均負け幅",kellyOpt:"ケリー最適",halfKelly:"ハーフケリー",vsNdx:"対半導体指数",worstMonthT:"SOXL最悪の月",
   tqqqRatio:"SOXL比率",annGrowth:"年率成長",worstMonth:"最悪の月",half:"ハーフ",kelly:"ケリー",x3:"3倍",expoAria:"実効露出と年率成長",tqqqShort:"SOXL",
   fitName:"SOXL近似",yearsN:n=>`${n}年`,holdYears:"保有年数",fitCol:"近似",yearCol:"年",lhSub:"ある年の安値で買い、N年後の年の高値で売る",eeSub:"ある年の年末に買い、N年後の年末に売る",
-  noData:"まだデータがありません。<br>GitHub の Actions で「Update TQQQ data」を一度実行すると表示されます（SOXLも同じワークフローで更新）。",loadFail:"データを読み込めませんでした。通信状況を確認して、右上の↻で再読み込みしてください。",noDataShort:"データなし"},
+  noData:"まだデータがありません。<br>GitHub の Actions で「Update TQQQ data」を一度実行すると表示されます。",loadFail:"データを読み込めませんでした。通信状況を確認して、右上の↻で再読み込みしてください。",noDataShort:"データなし"},
  en:{loading:"Loading…",loadingData:"Loading data…",tabChart:"Chart",tabDist:"Distribution",tabHold:"Returns",tfD:"Daily",tfW:"Weekly",tfM:"Monthly",scLin:"Linear",scLog:"Log",hmLH:"Year low → year high",hmEE:"Year end → year end",
   cmpTitle:"Performance comparison",cmpSub:"Closes, 0% at the start of the period",distTitle:"Distribution of monthly returns",multTitle:"Return multiples from the geometric mean",kellyTitle:"Kelly criterion",expoTitle:"Effective exposure and growth",avgMult:"Average multiple",cagrTitle:"Annual rate (CAGR)",fromMult:"From the multiples",dataAvgMult:"Data: average multiple",dataCagr:"Data: annual rate (CAGR)",
-  lab:"Fear Index Research Institute",openNdx:"Open TQQQ",switchTo:"日本語",
+  lab:"Fear Index Research Institute",openNdx:"Open the SOX heatmap",switchTo:"日本語",
   r3M:"3M",r6M:"6M",r1Y:"1Y",r2Y:"2Y",r5Y:"5Y",r10Y:"10Y",rALL:"All",x:"x",updated:v=>`Updated ${v}`,open:"US market open",closed:"US market closed",stale:"Update delayed",
   latest:"Latest",closeOf:d=>`${d} close`,high:"High",low:"Low",prevClose:"Prev. close",ath:"All-time high",yearN:k=>`${k}`,monthN:m=>MON[m-1],vsPrevYE:"vs prev. year-end",vsPrevME:"vs prev. month-end",provHigh:n=>`${n} high (so far)`,provLow:n=>`${n} low (so far)`,
   noPeer:"No SOXX data for this period",cmpAria:"Performance of SOXL and SOXX",start:"Start",candleAria:"SOXL candlestick chart",cl:"C",op:"O",hi:"H",lo:"L",fitLine:"Fit",fitCurve:"Fitted curve",fitX:"x = years from the start of the period",fitAnn:"Fitted annual rate",r2:"R² (on logs)",r2s:"Closer to 1 is better",fitDev:"Gap to the fit",
   mean:"Mean (arithmetic)",monthly:"Monthly",median:"Median",geo:"Geometric mean",annual:"Annual",months:"Months",geoLine:"Geo. mean",distAria:"Distribution of SOXL's monthly returns",nMonths:n=>`${n} mo`,thisMonth:k=>`This month (${k}, so far)`,thisBar:"▼ bar",probLE:(p,k,n)=>`Months this bad or worse: ${p}% (${k} of ${n})`,probGE:(p,k,n)=>`Months this good or better: ${p}% (${k} of ${n})`,tapBar:"Tap a bar to list the months in that range",
-  msub:(m,a)=>`Compounding ${m} a month (${a} a year)`,holdPeriod:"Holding",multiple:"Multiple",formula:"Formula",winRate:"Win rate",avgWin:"Avg. win",avgLoss:"Avg. loss",kellyOpt:"Kelly optimum",halfKelly:"Half Kelly",vsNdx:"vs semis index",worstMonthT:"SOXL worst month",
+  msub:(m,a)=>`Compounding ${m} a month (${a} a year)`,holdPeriod:"Holding",multiple:"Multiple",formula:"Formula",winRate:"Win rate",avgWin:"Avg. win",avgLoss:"Avg. loss",kellyOpt:"Kelly optimum",halfKelly:"Half Kelly",vsNdx:"vs the chip index",worstMonthT:"SOXL worst month",
   tqqqRatio:"SOXL share",annGrowth:"Annual growth",worstMonth:"Worst month",half:"Half",kelly:"Kelly",x3:"3x",expoAria:"Effective exposure and annual growth",tqqqShort:"SOXL",
   fitName:"SOXL fit",yearsN:n=>`${n}y`,holdYears:"Years held",fitCol:"Fit",yearCol:"Yrs",lhSub:"Buy at a year's low, sell at the high N years later",eeSub:"Buy at a year end, sell at the year end N years later",
   noData:"No data yet.<br>Run “Update TQQQ data” once in GitHub Actions.",loadFail:"Could not load the data. Check the connection and reload with ↻ at the top right.",noDataShort:"No data"}};
@@ -293,7 +292,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 const store={get(k,d){try{const v=localStorage.getItem("soxl."+k);return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem("soxl."+k,v)}catch(e){}}};
 const RANGES={d:[["3M","r3M",63],["6M","r6M",126],["1Y","r1Y",252],["2Y","r2Y",504]],w:[["1Y","r1Y",52],["2Y","r2Y",104],["5Y","r5Y",260],["ALL","rALL",0]],m:[["5Y","r5Y",60],["10Y","r10Y",120],["ALL","rALL",0]]};
 const DEF_RANGE={d:"6M",w:"2Y",m:"ALL"};
-// the semiconductor page (sox/) links back here with ?tab=
+// the SOX heatmap page (sox/) links back here with ?tab=
 (()=>{const t=new URLSearchParams(location.search).get("tab");if(t)store.set("tab",t)})();
 const state={tab:store.get("tab","chart"),tf:store.get("tf","d"),sc:store.get("sc","lin"),range:{d:store.get("r_d",DEF_RANGE.d),w:store.get("r_w",DEF_RANGE.w),m:store.get("r_m",DEF_RANGE.m)},hm:store.get("hm","lh"),ci:null,di:null,hi:null,ki:null,pi:null};
 if(!["chart","dist","hold"].includes(state.tab))state.tab="chart";
@@ -360,7 +359,7 @@ function renderPrice(){
    <div class="meta">${esc(when)} · ${tr("prevClose")} $${px(prev.c)} · ${tr("ath")} $${px(ath)}（${pct(p/ath-1)}）</div>`;
   renderPeers();
 }
-// card under the price: SOXX, or on the distribution tab this month's provisional high and low
+// cards under the price: SOXX, or on the distribution tab this month's provisional high and low
 function renderPeers(){
   if(state.tab==="dist"||state.tab==="hold"){
     // distribution tab: this month so far; return tab: this year so far (against the previous month-end / year-end close)
@@ -374,9 +373,9 @@ function renderPeers(){
     return;
   }
   const q=D.quotes||{};
-  $("peers").innerHTML=["SOXX"].map(s=>{const x=q[s];if(!x||x.price==null)return`<div class="peer solo"><span class="t">${s}</span><span class="v">—</span></div>`;const c=x.prev?x.price/x.prev-1:null;
+  $("peers").innerHTML=["SOXX"].map(s=>{const x=q[s];if(!x||x.price==null)return`<div class="peer one"><span class="t">${s}</span><span class="v">—</span></div>`;const c=x.prev?x.price/x.prev-1:null;
     const d=x.prev?x.price-x.prev:null;
-    return`<div class="peer solo"><span class="t">${s}</span><span class="v">$${x.price.toFixed(2)}</span><span class="c ${cls(c)}">${d==null?"":(d>=0?"+":"−")+Math.abs(d).toFixed(2)}（${pct(c,2)}）</span></div>`}).join("");
+    return`<div class="peer one"><span class="t">${s}</span><span class="v">$${x.price.toFixed(2)}</span><span class="c ${cls(c)}">${d==null?"":(d>=0?"+":"−")+Math.abs(d).toFixed(2)}（${pct(c,2)}）</span></div>`}).join("");
 }
 
 /* ---------- tab 1: candles ---------- */
@@ -519,7 +518,7 @@ function renderDist(){
 /* ---------- Kelly ---------- */
 // Expected log growth per month with a fraction f of capital in SOXL, rebalanced monthly, over the historical months.
 const kGrowth=(rs,f)=>{let s=0;for(const r of rs){const x=1+f*r;if(x<=0)return -Infinity;s+=Math.log(x)}return s/rs.length};
-const LEV=3; // SOXL: 3x the semiconductor index
+const LEV=3; // SOXL: 3x the ICE Semiconductor Index
 function renderKelly(rs){
   const n=rs.length, wins=rs.filter(r=>r>0), loss=rs.filter(r=>r<=0);
   const p=wins.length/n, aw=d3.mean(wins)||0, al=-(d3.mean(loss)||0), worst=d3.min(rs);
@@ -536,7 +535,7 @@ function renderKelly(rs){
    <div class="fact"><div class="l">${tr("worstMonthT")}</div><div class="v neg">${(worst*100).toFixed(1)}%</div></div>`;
   const rows=[[.5,""],[2/3,""],[half,tr("halfKelly")],[1,""],[best,tr("kellyOpt")]].sort((a,b)=>a[0]-b[0]);
   $("ktable").innerHTML=`<thead><tr><th>${tr("vsNdx")}</th><th>${tr("tqqqRatio")}</th><th>${tr("annGrowth")}</th><th>${tr("worstMonth")}</th></tr></thead><tbody>${rows.map(([f,l])=>`<tr${l?' class="hl"':""}><td>${x(f)}${l?`<small>${l}</small>`:""}</td><td>${(f*100).toFixed(1)}%</td><td>${pct(ann(f))}</td><td>${pct(f*worst)}</td></tr>`).join("")}</tbody>`;
-  // curve: growth against semiconductor-index exposure
+  // curve: growth against chip-index exposure
   const el=$("kchart");const W=Math.max(300,el.clientWidth), H=Math.round(Math.min(300,W*.68));
   const ML=44,MR=10,MT=10,MB=26, PW=W-ML-MR, PH=H-MT-MB;
   const fmax=Math.min(best*1.6,1/Math.abs(worst)-.005);
@@ -679,7 +678,7 @@ async function liveQuotes(d){
 }
 // When a newer version of the app is published, reload to pick it up (the version is the
 // service worker's cache name; bump both together).
-const APP_VER="soxl-v2";
+const APP_VER="soxl-v1";
 async function newerApp(){
   try{const t=await(await fetch("sw.js?ts="+Date.now(),{cache:"no-store"})).text();const m=t.match(/CACHE = "([^"]+)"/);
     // at most one reload per new version, in case the page itself is still served from a cache

@@ -1,11 +1,10 @@
-"""Semiconductor constituents for the SOXL app's semiconductor page (soxl/sox/): soxl/data/sox.json (stocks,
+"""Semiconductor stocks for the SOX heatmap page of the SOXL app (soxl/sox/): soxl/data/sox.json (stocks,
 periods' change, weights, the index) and soxl/data/sox_daily.json (the PHLX Semiconductor index's daily bars).
 
-Sources: the weights and the list of stocks from Invesco SOXQ's published holdings (which replicate the SOX index;
-iShares SOXX's and then Direxion SOXL's holdings are the fallbacks), the prices and market values from CNBC's
-quotes, each stock's daily closes from Nasdaq.com once a day after the close, the PHLX Semiconductor index (SOX)
-level from Nasdaq.com, and each stock's group from the kept list (soxl/data/sox_sectors.json).
-One pass, run by the update workflow.
+Sources: the list of stocks and their weights from iShares SOXX's published holdings (Direxion SOXL's holdings if
+iShares is unavailable), the prices and market values from CNBC's quotes, each stock's daily closes from Nasdaq.com
+once a day after the close (for the week to the year), the index level (SOX) from Nasdaq.com, and each stock's
+industry from Nasdaq.com's summary (looked up once and kept). One pass, run by the update workflow.
 """
 import json
 import re
@@ -76,57 +75,9 @@ def nasdaq_json(path, query=""):
     return r.json().get("data") or {}
 
 
-NASDAQ_DOWN = False
-
-
-def cnbc_bars(symbol, days):
-    """Daily [yyyymmdd, open, high, low, close] for the last `days` days from CNBC's chart service, oldest first."""
-    end = datetime.now(NY) + timedelta(days=1)
-    start = end - timedelta(days=days)
-    url = (f"https://ts-api.cnbc.com/harmony/app/bars/{symbol}/1D/{start:%Y%m%d}000000/{end:%Y%m%d}000000"
-           "/adjusted/EST5EDT.json")
-    j = get(url).json()
-    rows = []
-    for b in ((j.get("barData") or {}).get("priceBars")) or []:
-        try:
-            c = num(b["close"])
-            o, h, l = (num(b[k]) if str(b.get(k, "")).strip() not in ("", "None", "null") else c
-                       for k in ("open", "high", "low"))
-            rows.append([int(str(b["tradeTime"])[:8]), o, h, l, c])
-        except (KeyError, ValueError, TypeError):
-            continue
-    rows.sort()
-    if not rows:
-        raise RuntimeError(f"CNBC bars {symbol}: none; keys {sorted(j)[:6]}")
-    return rows
-
-
-def fetch_index_cnbc():
-    q = get(CNBC.format(".SOX")).json()
-    q = (((q.get("FormattedQuoteResult") or {}).get("FormattedQuote")) or [{}])[0]
-    last, prev = num(q["last"]), num(q["previous_day_closing"])
-    out = {"price": round(last, 2), "prev": round(prev, 2)}
-    try:
-        out.update(high=round(num(q["high"]), 2), low=round(num(q["low"]), 2))
-    except (KeyError, ValueError):
-        pass
-    t = q.get("last_time")
-    if t:
-        dt = datetime.fromisoformat(t[:19])
-        out["time"] = dt.strftime("%b %d, %Y %I:%M %p ET").replace(" 0", " ")
-    return out
-
-
 def fetch_index():
-    """The PHLX Semiconductor index level from Nasdaq.com: price, previous close and the day's high and low
-    (CNBC's quote when Nasdaq.com does not answer)."""
-    global NASDAQ_DOWN
-    try:
-        info = nasdaq_json("info")
-    except requests.RequestException as e:
-        print(f"warning: index from Nasdaq.com: {e}; using CNBC", file=sys.stderr)
-        NASDAQ_DOWN = True
-        return fetch_index_cnbc()
+    """The PHLX Semiconductor index level from Nasdaq.com: price, previous close and the day's high and low."""
+    info = nasdaq_json("info")
     p = None
     for key in ("primaryData", "secondaryData"):
         c = info.get(key) or {}
@@ -177,14 +128,8 @@ def update_index_daily(index):
     fetched = store.get("fetchedAt")
     if not rows or not fetched or (now - datetime.fromisoformat(fetched)).total_seconds() > 1800:
         today = datetime.now(ZoneInfo("America/New_York")).date()
+        j = nasdaq_json("historical", f"&fromdate={today.replace(year=today.year - 10)}&todate={today}&limit=10000")
         got = 0
-        if NASDAQ_DOWN:
-            for d, o, h, l, c in cnbc_bars(".SOX", 3700):
-                rows[d] = [round(o, 2), round(h, 2), round(l, 2), round(c, 2)]
-                got += 1
-            j = {"tradesTable": {"rows": []}}
-        else:
-            j = nasdaq_json("historical", f"&fromdate={today.replace(year=today.year - 10)}&todate={today}&limit=10000")
         for r in ((j.get("tradesTable") or {}).get("rows") or []):
             try:
                 mo, d, y = r["date"].split("/")
@@ -194,7 +139,7 @@ def update_index_daily(index):
                 got += 1
             except (KeyError, ValueError):
                 continue
-        print(f"index history: {got} days from {'CNBC' if NASDAQ_DOWN else 'Nasdaq.com'}")
+        print(f"index history: {got} days from Nasdaq.com")
         if not got and not rows:
             raise RuntimeError(f"no index history rows; keys: {sorted(j)[:8]}")
         fetched = now.strftime("%Y-%m-%dT%H:%M:%S+00:00")
@@ -211,123 +156,72 @@ def update_index_daily(index):
 
 
 
-SOXX_CSVS = [f"https://www.ishares.com/us/products/239705/{slug}/1467271812596.ajax"
-             "?fileType=csv&fileName=SOXX_holdings&dataType=fund"
-             for slug in ("ishares-phlx-semiconductor-etf", "ishares-semiconductor-etf")]
+SOXX_CSV = ("https://www.ishares.com/us/products/239705/ishares-semiconductor-etf/1467271812596.ajax"
+            "?fileType=csv&fileName=SOXX_holdings&dataType=fund")
 SOXL_CSV = "https://www.direxion.com/holdings/SOXL.csv"
 
 
-def _csv_rows(text, header_key):
+def parse_holdings(text, tick_keys, weight_keys, name_keys, value_keys=()):
+    """{ticker: (weight, name)} from a holdings CSV whose header row has a ticker column and a weight (or value) column."""
     import csv
     import io
-    lines = text.splitlines()
-    start = next((i for i, l in enumerate(lines) if header_key in l), None)
-    if start is None:
-        return []
-    return list(csv.DictReader(io.StringIO("\n".join(lines[start:]))))
-
-
-def _pct(x):
-    try:
-        return float(str(x).replace("%", "").replace(",", "").strip())
-    except ValueError:
-        return None
-
-
-SOXQ_JSONS = ["https://dng-api.invesco.com/cache/v1/accounts/en_US/shareclasses/SOXQ/holdings/fund" + q
-              for q in ("?idType=ticker&interval=daily&productType=ETF", "?idType=ticker&productType=ETF",
-                        "?idType=ticker&interval=monthly&productType=ETF")]
-
-
-def soxq_holdings():
-    """Invesco SOXQ, which replicates the PHLX Semiconductor index (SOX): weights, names and the date."""
-    import urllib.request
-    j, last = None, None
-    for url in SOXQ_JSONS:
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-            j = json.loads(urllib.request.urlopen(req, timeout=30).read().decode())
-            if j.get("holdings"):
-                break
-            last = f"no holdings; keys {sorted(j)[:6]}"
-        except Exception as e:  # noqa: BLE001
-            last = f"{url.split('?')[1]}: {e}"
-        j = None
-    if j is None:
-        raise RuntimeError(last)
-    w, names = {}, {}
-    for h in j.get("holdings", []):
-        pct, t = h.get("percentageOfTotalNetAssets"), h.get("ticker")
-        kind = h.get("securityTypeName") or ""
-        if not t or not isinstance(pct, (int, float)) or pct <= 0:
+    lines = text.lstrip("\ufeff").splitlines()
+    for i, line in enumerate(lines):
+        cols = [c.strip().strip('"') for c in next(csv.reader([line]))]
+        low = [c.lower() for c in cols]
+        ti = next((low.index(k) for k in tick_keys if k in low), None)
+        wi = next((low.index(k) for k in weight_keys if k in low), None)
+        vi = next((low.index(k) for k in value_keys if k in low), None)
+        if ti is None or (wi is None and vi is None):
             continue
-        if "Common Stock" not in kind and "Depository Receipt" not in kind:
-            continue
-        w[t] = w.get(t, 0.0) + pct
-        names.setdefault(t, h.get("issuerName") or t)
-    return w, names, j.get("effectiveDate")
+        ni = next((low.index(k) for k in name_keys if k in low), None)
+        out = {}
+        for row in csv.reader(io.StringIO("\n".join(lines[i + 1:]))):
+            if len(row) <= max(x for x in (ti, wi, vi) if x is not None):
+                continue
+            t = row[ti].strip().upper()
+            if not re.fullmatch(r"[A-Z]{1,5}", t or "") or t in ("USD", "CASH", "XTSLA"):
+                continue
+            try:
+                w = num(row[wi if wi is not None else vi])
+            except ValueError:
+                continue
+            if w <= 0:
+                continue
+            out[t] = (out.get(t, (0, ""))[0] + w, (row[ni].strip() if ni is not None else "") or t)
+        return out
+    return {}
 
 
 def fetch_holdings():
-    """Index weights and names, equities only, rescaled to sum to 100: Invesco SOXQ's holdings (the SOX index,
-    whose level the page shows), else iShares SOXX's, else Direxion SOXL's stock holdings."""
-    w, names, asof, src = {}, {}, None, None
-    try:
-        w, names, asof = soxq_holdings()
-        src = "Invesco SOXQ"
-        if len(w) < MIN_STOCKS:
-            print(f"warning: SOXQ holdings: only {len(w)} stocks", file=sys.stderr)
-    except Exception as e:  # noqa: BLE001
-        print(f"warning: SOXQ holdings: {e}", file=sys.stderr)
-    for url in SOXX_CSVS:
-        if len(w) >= MIN_STOCKS:
-            break
-        w, names, asof = {}, {}, None
+    """Weights and names of the stocks in the semiconductor index, from iShares SOXX's holdings (equities only),
+    or from Direxion SOXL's holdings (its stock positions; the swaps are left out). Rescaled to sum to 100."""
+    tries = [("iShares SOXX", SOXX_CSV, dict(tick_keys=("ticker",), weight_keys=("weight (%)",), name_keys=("name",))),
+             ("Direxion SOXL", SOXL_CSV, dict(tick_keys=("stockticker", "ticker"), weight_keys=("holdingspercent",),
+                                               name_keys=("securitydescription", "name"),
+                                               value_keys=("marketvalue", "market value")))]
+    for src, url, keys in tries:
         try:
-            r = get(url, headers={"User-Agent": UA, "Accept": "text/csv,*/*"})
+            r = session.get(url, timeout=30, headers={"Accept": "text/csv,*/*"})
+            r.raise_for_status()
+            h = parse_holdings(r.text, **keys)
         except Exception as e:  # noqa: BLE001
-            print(f"warning: SOXX holdings: {e}", file=sys.stderr)
+            print(f"warning: {src} holdings: {e}"[:200], file=sys.stderr)
             continue
-        text = r.content.decode("utf-8-sig", errors="replace")
-        m = re.search(r'Fund Holdings as of,"?([A-Za-z]{3} \d{1,2}, \d{4})', text)
+        if len(h) < MIN_STOCKS:
+            print(f"warning: {src} holdings: only {len(h)} stocks", file=sys.stderr)
+            continue
+        total = sum(w for w, _ in h.values())
+        m = re.search(r"(?:as of|Fund Holdings as of)[^A-Za-z0-9]*([A-Za-z]{3}) (\d{1,2}), (\d{4})", r.text[:600])
+        as_of = None
         if m:
-            asof = datetime.strptime(m.group(1), "%b %d, %Y").strftime("%Y-%m-%d")
-        for row in _csv_rows(text, "Ticker,"):
-            t, pct = (row.get("Ticker") or "").strip(), _pct(row.get("Weight (%)"))
-            if not t or pct is None or pct <= 0 or (row.get("Asset Class") or "").strip() != "Equity":
-                continue
-            w[t] = w.get(t, 0.0) + pct
-            names.setdefault(t, (row.get("Name") or t).strip().title())
-        src = "iShares SOXX"
-        if len(w) < MIN_STOCKS:
-            print(f"warning: SOXX holdings: {len(w)} stocks from {r.url[:90]}: {text[:160]!r}", file=sys.stderr)
-    if len(w) < MIN_STOCKS:
-        asof = None
-        w, names = {}, {}
-        try:
-            text = get(SOXL_CSV, headers={"User-Agent": UA, "Accept": "text/csv,*/*"}).content.decode("utf-8-sig", errors="replace")
-            for row in _csv_rows(text, "StockTicker"):
-                t = (row.get("StockTicker") or "").strip()
-                pct = _pct(row.get("HoldingsPercent"))
-                desc = (row.get("SecurityDescription") or "").strip()
-                if not t or pct is None or pct <= 0 or not re.fullmatch(r"[A-Z.]{1,6}", t) or "SWAP" in desc.upper():
-                    continue
-                w[t] = w.get(t, 0.0) + pct
-                names.setdefault(t, desc.title() or t)
-                d = (row.get("TradeDate") or "").strip()
-                if d and not asof:
-                    try:
-                        asof = datetime.strptime(d, "%m/%d/%Y").strftime("%Y-%m-%d")
-                    except ValueError:
-                        pass
-            src = "Direxion SOXL"
-        except Exception as e:  # noqa: BLE001
-            print(f"warning: SOXL holdings: {e}", file=sys.stderr)
-    total = sum(w.values())
-    if len(w) < MIN_STOCKS or total <= 0:
-        raise RuntimeError(f"holdings: only {len(w)} stocks")
-    w = {t.replace(".", "-") if t == "BRK.B" else t: v for t, v in w.items()}
-    return ({"asOf": asof, "source": src, "w": {k: round(v / total * 100, 4) for k, v in w.items()}}, names)
+            mon = "JanFebMarAprMayJunJulAugSepOctNovDec".find(m.group(1))
+            if mon >= 0:
+                as_of = f"{m.group(3)}-{mon // 3 + 1:02d}-{int(m.group(2)):02d}"
+        print(f"holdings: {len(h)} stocks from {src}")
+        return ({"asOf": as_of, "source": src, "w": {t: round(w / total * 100, 4) for t, (w, _) in h.items()}},
+                {t: n for t, (_, n) in h.items() if not n.isupper()})  # all-caps names: CNBC's are used
+    raise RuntimeError("holdings unavailable")
 
 
 CNBC = ("https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols={}"
@@ -383,21 +277,7 @@ def nasdaq_stock(t, path, query=""):
 
 
 def stock_closes(t, today):
-    """About 14 months of a stock's daily closes from Nasdaq.com (CNBC's when Nasdaq.com does not answer)."""
-    global NASDAQ_DOWN
-    if not NASDAQ_DOWN:
-        try:
-            return nasdaq_closes(t, today)
-        except (requests.RequestException, RuntimeError) as e:
-            print(f"warning: closes {t} from Nasdaq.com: {e}; using CNBC from now on"[:200], file=sys.stderr)
-            NASDAQ_DOWN = True
-    rows = {d: round(c, 4) for d, o, h, l, c in cnbc_bars(t, 430)}
-    if len(rows) < 30:
-        raise RuntimeError(f"{t}: only {len(rows)} closes")
-    return rows
-
-
-def nasdaq_closes(t, today):
+    """About 14 months of a stock's daily closes from Nasdaq.com: {yyyymmdd: close}."""
     j = nasdaq_stock(t, "historical", f"&fromdate={today - timedelta(days=430)}&todate={today}&limit=400")
     rows = {}
     for r in ((j.get("tradesTable") or {}).get("rows") or []):
@@ -465,10 +345,14 @@ def perf_of(closes, q):
 
 
 def sector_of(t, kept):
-    """The stock's group in the kept list; a stock new to the index goes under Other until it is added there."""
     if t in kept:
         return kept[t]
-    return {"sec": "Other", "ind": "Other"}
+    try:
+        s = nasdaq_stock(t, "summary").get("summaryData") or {}
+        return {"sec": (s.get("Sector") or {}).get("value") or "", "ind": (s.get("Industry") or {}).get("value") or ""}
+    except Exception as e:  # noqa: BLE001
+        print(f"warning: sector {t}: {e}"[:200], file=sys.stderr)
+        return {"sec": "", "ind": ""}
 
 
 def next_month(key):
@@ -507,13 +391,14 @@ def update_rank_history(stocks):
 
 
 def main():
-    old = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {}
     DATA.mkdir(parents=True, exist_ok=True)
-    # groups: the kept list (soxl/data/sox_sectors.json) always wins; a stock missing from it goes under Other
+    old = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {}
+    # sectors: the kept list (soxl/data/sox_sectors.json), then the last run's stocks; a new stock is looked up once
     kept = json.loads(SEED.read_text(encoding="utf-8")) if SEED.exists() else {}
+    kept.update({s["t"]: {"sec": s.get("sec", ""), "ind": s.get("ind", "")} for s in old.get("stocks") or [] if s.get("sec")})
     now = datetime.now(NY)
     weights, names = old.get("weights"), {}
-    if not weights or weights.get("fetched") != str(now.date()) or weights.get("source") != "Invesco SOXQ":
+    if not weights or weights.get("fetched") != str(now.date()):
         try:
             weights, names = fetch_holdings()
             weights["fetched"] = str(now.date())
@@ -566,11 +451,10 @@ def main():
         print("no change")
         return
     data = {"updatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "source": "CNBC, Nasdaq.com, " + (weights.get("source") or "iShares"), "stocks": stocks, "perf": perf, "weights": weights}
+            "source": "CNBC, Nasdaq.com, iShares", "stocks": stocks, "perf": perf, "weights": weights}
     if index:
         data["index"] = index
     OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
-    DATA.mkdir(parents=True, exist_ok=True)
     print(f"updated: {len(stocks)} stocks, NVDA d1 {perf['d1'].get('NVDA')} w1 {perf['w1'].get('NVDA')}")
 
 
