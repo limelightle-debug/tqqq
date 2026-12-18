@@ -7,6 +7,7 @@ listing and SOXX daily closes. CNBC's chart service stands in when Yahoo or Nasd
 Writes the file only when the data changed, and leaves soxl/data/status.json with the outcome.
 """
 import json
+import os
 import re
 import statistics
 import sys
@@ -157,8 +158,12 @@ def yahoo_daily(symbol):
 
 
 def cnbc_bars(symbol, start):
+    """Daily [yyyymmdd, open, high, low, close] from `start` to today from CNBC's chart service."""
+    return cnbc_range(symbol, start, datetime.now(NY) + timedelta(days=1))
+
+
+def cnbc_range(symbol, start, end):
     """Daily [yyyymmdd, open, high, low, close] from CNBC's chart service (split-adjusted), oldest first."""
-    end = datetime.now(NY) + timedelta(days=1)
     url = (f"https://ts-api.cnbc.com/harmony/app/bars/{symbol}/1D/{start:%Y%m%d}000000/{end:%Y%m%d}000000"
            "/adjusted/EST5EDT.json")
     r = requests.get(url, headers={"User-Agent": session.headers["User-Agent"]}, timeout=40)
@@ -177,7 +182,7 @@ def cnbc_bars(symbol, start):
         except (KeyError, ValueError, TypeError):
             continue
     rows.sort()
-    if len(rows) < 200:
+    if len(rows) < 20:
         raise RuntimeError(f"CNBC bars {symbol}: only {len(rows)} rows; keys {sorted(j)[:6]}")
     return rows
 
@@ -203,7 +208,56 @@ def full_daily(symbol):
         return yahoo_daily(symbol)
     except RuntimeError as e:
         print(f"warning: {e}; using CNBC", file=sys.stderr)
-    return cnbc_bars(symbol, datetime(2000, 1, 1))
+    return cnbc_history(symbol)
+
+
+LISTED = {"SOXL": 20100311, "SOXX": 20010717}  # first trading days
+
+
+def cnbc_history(symbol):
+    """The whole history from CNBC's chart service, asked for a few years at a time."""
+    out = {}
+    end = datetime.now(NY).year
+    for y in range(LISTED.get(symbol, 20000101) // 10000, end + 1, 3):
+        try:
+            for r in cnbc_range(symbol, datetime(y, 1, 1), datetime(min(y + 3, end + 1), 1, 1)):
+                out[r[0]] = r
+        except RuntimeError as e:
+            print(f"warning: {e}", file=sys.stderr)
+        time.sleep(1)
+    return [out[d] for d in sorted(out)]
+
+
+def backfill(daily, closes, years):
+    """When the kept history starts after the listing (the first run fell back to ten years), add the older
+    days from Yahoo or CNBC, scaled to match the kept prices where the two overlap. Changes the arguments."""
+    def older(symbol, have):
+        first = min(have) if have else None
+        if first is None or first <= LISTED[symbol] + 30:
+            return None
+        rows = None
+        try:
+            rows = yahoo_daily(symbol)
+        except RuntimeError as e:
+            print(f"warning: backfill {e}", file=sys.stderr)
+        if not rows or rows[0][0] > LISTED[symbol] + 30:
+            rows = cnbc_history(symbol) or rows
+        if not rows:
+            return None
+        ratios = [have[r[0]] / r[4] for r in rows if r[0] in have and r[4]]
+        f = statistics.median(ratios[:250]) if len(ratios) >= 5 else 1.0
+        old = [[r[0], *(x * f for x in r[1:])] for r in rows if r[0] < first]
+        print(f"backfill {symbol}: {len(old)} older days from {old[0][0] if old else '-'} (scale {f:.4f})")
+        return old
+    lead = older(LEAD, {d: v[3] for d, v in daily.items()})
+    for d, o, h, l, c in lead or []:
+        daily[d] = [o, h, l, c]
+    for s in PEERS:
+        rows = older(s, closes[s])
+        if rows:
+            for r in rows:
+                closes[s][r[0]] = r[4]
+            years[s] = merge_years(year_stats(rows), years[s])
 
 
 def bootstrap():
@@ -282,6 +336,9 @@ def update():
               for i, s in enumerate(PEERS)}
     years = {s: {y: {k: v[k] for k in ("lo", "hi", "end", "first", "last")} for y, v in store["years"].get(s, {}).items()}
              for s in SYMBOLS}
+    # at most about once an hour (the run near the top of the hour), or when started by hand
+    if datetime.now(NY).minute < 15 or os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
+        backfill(daily, closes, years)
 
     quotes, last_hist = {}, {}
     for s in SYMBOLS:
