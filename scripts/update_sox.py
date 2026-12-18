@@ -76,9 +76,57 @@ def nasdaq_json(path, query=""):
     return r.json().get("data") or {}
 
 
+NASDAQ_DOWN = False
+
+
+def cnbc_bars(symbol, days):
+    """Daily [yyyymmdd, open, high, low, close] for the last `days` days from CNBC's chart service, oldest first."""
+    end = datetime.now(NY) + timedelta(days=1)
+    start = end - timedelta(days=days)
+    url = (f"https://ts-api.cnbc.com/harmony/app/bars/{symbol}/1D/{start:%Y%m%d}000000/{end:%Y%m%d}000000"
+           "/adjusted/EST5EDT.json")
+    j = get(url).json()
+    rows = []
+    for b in ((j.get("barData") or {}).get("priceBars")) or []:
+        try:
+            c = num(b["close"])
+            o, h, l = (num(b[k]) if str(b.get(k, "")).strip() not in ("", "None", "null") else c
+                       for k in ("open", "high", "low"))
+            rows.append([int(str(b["tradeTime"])[:8]), o, h, l, c])
+        except (KeyError, ValueError, TypeError):
+            continue
+    rows.sort()
+    if not rows:
+        raise RuntimeError(f"CNBC bars {symbol}: none; keys {sorted(j)[:6]}")
+    return rows
+
+
+def fetch_index_cnbc():
+    q = get(CNBC.format(".SOX")).json()
+    q = (((q.get("FormattedQuoteResult") or {}).get("FormattedQuote")) or [{}])[0]
+    last, prev = num(q["last"]), num(q["previous_day_closing"])
+    out = {"price": round(last, 2), "prev": round(prev, 2)}
+    try:
+        out.update(high=round(num(q["high"]), 2), low=round(num(q["low"]), 2))
+    except (KeyError, ValueError):
+        pass
+    t = q.get("last_time")
+    if t:
+        dt = datetime.fromisoformat(t[:19])
+        out["time"] = dt.strftime("%b %d, %Y %I:%M %p ET").replace(" 0", " ")
+    return out
+
+
 def fetch_index():
-    """The PHLX Semiconductor index level from Nasdaq.com: price, previous close and the day's high and low."""
-    info = nasdaq_json("info")
+    """The PHLX Semiconductor index level from Nasdaq.com: price, previous close and the day's high and low
+    (CNBC's quote when Nasdaq.com does not answer)."""
+    global NASDAQ_DOWN
+    try:
+        info = nasdaq_json("info")
+    except requests.RequestException as e:
+        print(f"warning: index from Nasdaq.com: {e}; using CNBC", file=sys.stderr)
+        NASDAQ_DOWN = True
+        return fetch_index_cnbc()
     p = None
     for key in ("primaryData", "secondaryData"):
         c = info.get(key) or {}
@@ -129,8 +177,14 @@ def update_index_daily(index):
     fetched = store.get("fetchedAt")
     if not rows or not fetched or (now - datetime.fromisoformat(fetched)).total_seconds() > 1800:
         today = datetime.now(ZoneInfo("America/New_York")).date()
-        j = nasdaq_json("historical", f"&fromdate={today.replace(year=today.year - 10)}&todate={today}&limit=10000")
         got = 0
+        if NASDAQ_DOWN:
+            for d, o, h, l, c in cnbc_bars(".SOX", 3700):
+                rows[d] = [round(o, 2), round(h, 2), round(l, 2), round(c, 2)]
+                got += 1
+            j = {"tradesTable": {"rows": []}}
+        else:
+            j = nasdaq_json("historical", f"&fromdate={today.replace(year=today.year - 10)}&todate={today}&limit=10000")
         for r in ((j.get("tradesTable") or {}).get("rows") or []):
             try:
                 mo, d, y = r["date"].split("/")
@@ -140,7 +194,7 @@ def update_index_daily(index):
                 got += 1
             except (KeyError, ValueError):
                 continue
-        print(f"index history: {got} days from Nasdaq.com")
+        print(f"index history: {got} days from {'CNBC' if NASDAQ_DOWN else 'Nasdaq.com'}")
         if not got and not rows:
             raise RuntimeError(f"no index history rows; keys: {sorted(j)[:8]}")
         fetched = now.strftime("%Y-%m-%dT%H:%M:%S+00:00")
@@ -279,7 +333,21 @@ def nasdaq_stock(t, path, query=""):
 
 
 def stock_closes(t, today):
-    """About 14 months of a stock's daily closes from Nasdaq.com: {yyyymmdd: close}."""
+    """About 14 months of a stock's daily closes from Nasdaq.com (CNBC's when Nasdaq.com does not answer)."""
+    global NASDAQ_DOWN
+    if not NASDAQ_DOWN:
+        try:
+            return nasdaq_closes(t, today)
+        except (requests.RequestException, RuntimeError) as e:
+            print(f"warning: closes {t} from Nasdaq.com: {e}; using CNBC from now on"[:200], file=sys.stderr)
+            NASDAQ_DOWN = True
+    rows = {d: round(c, 4) for d, o, h, l, c in cnbc_bars(t, 430)}
+    if len(rows) < 30:
+        raise RuntimeError(f"{t}: only {len(rows)} closes")
+    return rows
+
+
+def nasdaq_closes(t, today):
     j = nasdaq_stock(t, "historical", f"&fromdate={today - timedelta(days=430)}&todate={today}&limit=400")
     rows = {}
     for r in ((j.get("tradesTable") or {}).get("rows") or []):

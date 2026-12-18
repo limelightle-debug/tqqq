@@ -3,7 +3,7 @@
 Runs in GitHub Actions. Nasdaq.com serves the last ten years of daily prices, so the file
 keeps everything it has ever received and adds the new days on each run. On the first run
 (no file yet) the older history comes from Yahoo Finance's chart service: SOXL from its 2010
-listing and SOXX daily closes. Prices are split-adjusted; dividends are not included.
+listing and SOXX daily closes. CNBC's chart service stands in when Yahoo or Nasdaq.com do not answer. Prices are split-adjusted; dividends are not included.
 Writes the file only when the data changed, and leaves soxl/data/status.json with the outcome.
 """
 import json
@@ -156,14 +156,64 @@ def yahoo_daily(symbol):
     raise RuntimeError(f"Yahoo {symbol}: {last}")
 
 
+def cnbc_bars(symbol, start):
+    """Daily [yyyymmdd, open, high, low, close] from CNBC's chart service (split-adjusted), oldest first."""
+    end = datetime.now(NY) + timedelta(days=1)
+    url = (f"https://ts-api.cnbc.com/harmony/app/bars/{symbol}/1D/{start:%Y%m%d}000000/{end:%Y%m%d}000000"
+           "/adjusted/EST5EDT.json")
+    r = requests.get(url, headers={"User-Agent": session.headers["User-Agent"]}, timeout=40)
+    if r.status_code != 200:
+        raise RuntimeError(f"CNBC bars {symbol}: HTTP {r.status_code}")
+    j = r.json()
+    bars = ((j.get("barData") or {}).get("priceBars")) or []
+    rows = []
+    for b in bars:
+        try:
+            d = int(str(b["tradeTime"])[:8])
+            c = num(b["close"])
+            o, h, l = (num(b[k]) if str(b.get(k, "")).strip() not in ("", "None", "null") else c
+                       for k in ("open", "high", "low"))
+            rows.append([d, o, h, l, c])
+        except (KeyError, ValueError, TypeError):
+            continue
+    rows.sort()
+    if len(rows) < 200:
+        raise RuntimeError(f"CNBC bars {symbol}: only {len(rows)} rows; keys {sorted(j)[:6]}")
+    return rows
+
+
+NASDAQ_DOWN = False
+
+
+def recent_daily(symbol):
+    """About ten years of daily bars: Nasdaq.com, or CNBC's when Nasdaq.com does not answer."""
+    global NASDAQ_DOWN
+    if not NASDAQ_DOWN:
+        try:
+            return nasdaq_daily(symbol)
+        except RuntimeError as e:
+            print(f"warning: {e}; using CNBC", file=sys.stderr)
+            NASDAQ_DOWN = True
+    return cnbc_bars(symbol, datetime.now(NY).date() - timedelta(days=3700))
+
+
+def full_daily(symbol):
+    """The whole history: Yahoo Finance, or CNBC's when Yahoo refuses."""
+    try:
+        return yahoo_daily(symbol)
+    except RuntimeError as e:
+        print(f"warning: {e}; using CNBC", file=sys.stderr)
+    return cnbc_bars(symbol, datetime(2000, 1, 1))
+
+
 def bootstrap():
     """The first file: the full history from Yahoo Finance (Nasdaq.com then adds and corrects the last ten years)."""
-    lead = yahoo_daily(LEAD)
+    lead = full_daily(LEAD)
     years = {LEAD: year_stats(lead)}
     daily = [[d, o, h, l, c, c] for d, o, h, l, c in lead]
     for s in PEERS:
         try:
-            rows = yahoo_daily(s)
+            rows = full_daily(s)
         except RuntimeError as e:
             print(f"warning: {e}", file=sys.stderr)
             rows = []
@@ -235,7 +285,7 @@ def update():
 
     quotes, last_hist = {}, {}
     for s in SYMBOLS:
-        rows = nasdaq_daily(s)
+        rows = recent_daily(s)
         last_hist[s] = rows[-1][0]
         time.sleep(1)
         if s == LEAD:
@@ -264,7 +314,7 @@ def update():
             for d, o, h, l, c in rows:
                 closes[s][d] = c
         try:
-            quotes[s] = nasdaq_quote(s)
+            quotes[s] = None if NASDAQ_DOWN else nasdaq_quote(s)
         except RuntimeError as e:
             print(f"warning: quote {s}: {e}", file=sys.stderr)
             quotes[s] = None
