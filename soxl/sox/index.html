@@ -305,6 +305,7 @@ body[data-view="list"] .maphead,body[data-view="weight"] .maphead{display:none} 
       <div class="seg" id="tabs" role="group"><button type="button" data-go>SOXL</button><button type="button" data-tab="ndx" aria-pressed="true">SOX</button></div>
       <div class="seg" id="views" role="group" aria-label="表示">
         <button type="button" data-v="chart" data-i18n="vChart">チャート</button>
+        <button type="button" data-v="map" data-i18n="vMap">ヒートマップ</button>
         <button type="button" data-v="list" data-i18n="vList">騰落率</button>
         <button type="button" data-v="weight" data-i18n="vWeight">構成銘柄比率</button>
       </div>
@@ -440,7 +441,7 @@ const picked=s=>(!state.zoom||s.sec===state.zoom)&&(!state.ind||s.ind===state.in
 
 let DATA=null, STOCKS=[], BY={}, CAPTOTAL=0, SECTORS=[], SWC={};
 const store={get(k,d){try{const v=localStorage.getItem("soxhm."+k);return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem("soxhm."+k,v)}catch(e){}}};
-const state={period:store.get("period","d1"),view:store.get("view","list"),wscope:store.get("wscope","20"),lorder:store.get("lorder","up"),rrange:store.get("rrange","10"),rsel:null,rmonth:null,zoom:null,ind:null,sel:null,
+const state={period:store.get("period","d1"),view:store.get("view","map"),wscope:store.get("wscope","20"),lorder:store.get("lorder","up"),rrange:store.get("rrange","10"),rsel:null,rmonth:null,zoom:null,ind:null,sel:null,
   itf:store.get("itf","d"),isc:store.get("isc","lin"),irange:{d:store.get("ir_d","6M"),w:store.get("ir_w","2Y"),m:store.get("ir_m","ALL")},ici:null};
 if(state.view==="rank")state.view="weight";  // the rank chart now lives in the weight view
 if(!["list","weight","chart"].includes(state.view))state.view="list";
