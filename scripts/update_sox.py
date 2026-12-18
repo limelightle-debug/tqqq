@@ -277,7 +277,7 @@ SOXQ_CSV = ("https://www.invesco.com/us/financial-products/etfs/holdings/main/ho
 
 def soxq_csv():
     """SOXQ's holdings as the CSV file from invesco.com (columns such as Holding Ticker, Weight, Name, Date)."""
-    text = get(SOXQ_CSV, headers={"User-Agent": UA, "Accept": "text/csv,*/*"}).content.decode("utf-8-sig", errors="replace")
+    text = get(SOXQ_CSV, headers={"User-Agent": UA, "Accept": "*/*", "Referer": "https://www.invesco.com/us/financial-products/etfs/product-detail?audienceType=Investor&ticker=SOXQ"}).content.decode("utf-8-sig", errors="replace")
     rows = _csv_rows(text, "Holding Ticker")
     w, names, asof = {}, {}, None
     for row in rows:
