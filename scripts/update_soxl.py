@@ -416,7 +416,6 @@ def update():
         return
     DATA.mkdir(parents=True, exist_ok=True)
     data = {"updatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), **data}
-    DATA.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"updated: {len(out_rows)} days, last {out_rows[-1][0]} close {out_rows[-1][4]}, "
           f"{LEAD} {quotes[LEAD]['price']}")
