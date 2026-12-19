@@ -483,8 +483,8 @@ function renderDist(){
    <div class="fact"><div class="l">${tr("median")}</div><div class="v ${cls(med)}">${pct(med,2)}</div><div class="s">${tr("monthly")}</div></div>
    <div class="fact"><div class="l">${tr("geo")}</div><div class="v ${cls(geo)}">${pct(geo,2)}</div><div class="s">${tr("annual")} ${pct((1+geo)**12-1)}</div></div>
    <div class="fact"><div class="l">${tr("months")}</div><div class="v">${n}</div><div class="s">${rets[0].k.slice(2).replace("-","/")}〜${rets[n-1].k.slice(2).replace("-","/")}<br>σ ${pctAbs(sd)}</div></div></div>`;
-  // bins of 2.5%
-  const w=.025, b0=Math.floor(Math.min(d3.min(rs),cur?cur.r:0)/w), b1=Math.floor(Math.max(d3.max(rs),cur?cur.r:0)/w);
+  // bins of 5% (SOXL's months spread twice as wide as TQQQ's)
+  const w=.05, b0=Math.floor(Math.min(d3.min(rs),cur?cur.r:0)/w), b1=Math.floor(Math.max(d3.max(rs),cur?cur.r:0)/w);
   const bins=[];for(let b=b0;b<=b1;b++)bins.push({lo:b*w,hi:(b+1)*w,c:0,ms:[]});
   rets.forEach(x=>{const i=Math.floor(x.r/w)-b0;bins[i].c++;bins[i].ms.push(x)});
   const curBin=cur?Math.floor(cur.r/w)-b0:-1;
@@ -493,7 +493,7 @@ function renderDist(){
   const mx=d3.max(bins,b=>b.c)||1, y=d3.scaleLinear().domain([0,mx*1.12+1]).nice(4).range([MT+PH,MT]);
   const band=PW/bins.length, bw=Math.max(2,band-2);
   let g="";y.ticks(4).filter(Number.isInteger).forEach(v=>{g+=`<line class="grid" x1="${ML}" x2="${ML+PW}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${ML-5}" y="${y(v)+4}" text-anchor="end">${v}</text>`});
-  const lstep=band*4<34?20:10;
+  const lstep=band*4<44?40:20;
   bins.forEach((b,i)=>{const xx=ML+i*band;const v=Math.round(b.lo*1000)/10;if(v%lstep===0)g+=`<text class="ax" x="${xx}" y="${H-6}" text-anchor="middle">${v>0?"+":""}${v}%</text><line class="grid" x1="${xx}" x2="${xx}" y1="${MT+PH}" y2="${MT+PH+4}"/>`;
     if(b.lo===0)g+=`<line x1="${xx}" x2="${xx}" y1="${MT}" y2="${MT+PH}" stroke="${C.muted}" stroke-dasharray="2 3"/>`});
   let bars="";bins.forEach((b,i)=>{const xx=ML+i*band+(band-bw)/2;const hb=y(0)-y(b.c);const isCur=i===curBin;const sel=state.di===i;
@@ -679,7 +679,7 @@ async function liveQuotes(d){
 }
 // When a newer version of the app is published, reload to pick it up (the version is the
 // service worker's cache name; bump both together).
-const APP_VER="soxl-v5";
+const APP_VER="soxl-v6";
 async function newerApp(){
   try{const t=await(await fetch("sw.js?ts="+Date.now(),{cache:"no-store"})).text();const m=t.match(/CACHE = "([^"]+)"/);
     // at most one reload per new version, in case the page itself is still served from a cache
