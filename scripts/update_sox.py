@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 DATA = Path(__file__).resolve().parent.parent / "soxl" / "data"
+LONG = DATA / "sox_long.json"  # the index's monthly closes since 1994 (for the cycle tops and bottoms)
 OUT, RANKS, INDEX_DAILY, HIST, SEED = (DATA / f for f in ("sox.json", "sox_rank_history.json", "sox_daily.json",
                                                           "sox_hist.json", "sox_sectors.json"))
 INDEX = "SOX"
@@ -539,6 +540,47 @@ def update_rank_history(stocks):
 
 
 
+def cnbc_range(symbol, start, end):
+    url = (f"https://ts-api.cnbc.com/harmony/app/bars/{symbol}/1D/{start:%Y%m%d}000000/{end:%Y%m%d}000000"
+           "/adjusted/EST5EDT.json")
+    j = get(url).json()
+    out = []
+    for b in ((j.get("barData") or {}).get("priceBars")) or []:
+        try:
+            out.append((int(str(b["tradeTime"])[:8]), num(b["close"])))
+        except (KeyError, ValueError, TypeError):
+            continue
+    return out
+
+
+def update_long():
+    """soxl/data/sox_long.json: the PHLX Semiconductor index's month-end closes since 1994. The old years come once
+    from CNBC's daily bars (fetched ten years at a time); later months come from soxl/data/sox_daily.json."""
+    months = {}
+    if LONG.exists():
+        months = {m: c for m, c in json.loads(LONG.read_text(encoding="utf-8"))["monthly"]}
+    if not months or min(months) > 200001:
+        now = datetime.now(NY)
+        for y0 in range(1994, now.year + 1, 10):
+            try:
+                rows = cnbc_range(".SOX", datetime(y0, 1, 1), min(datetime(y0 + 10, 1, 1), now.replace(tzinfo=None)))
+            except Exception as e:  # noqa: BLE001
+                print(f"warning: SOX history {y0}: {e}"[:200], file=sys.stderr)
+                continue
+            for d, c in sorted(rows):
+                months[d // 100] = round(c, 2)
+            print(f"SOX history {y0}: {len(rows)} days")
+    if INDEX_DAILY.exists():
+        for r in json.loads(INDEX_DAILY.read_text(encoding="utf-8"))["daily"]:
+            months[r[0] // 100] = r[4]
+    if not months:
+        return
+    LONG.write_text(json.dumps({"updatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                                "monthly": sorted([m, c] for m, c in months.items())}, separators=(",", ":")) + "\n",
+                    encoding="utf-8")
+    print(f"SOX monthly: {len(months)} months from {min(months)}")
+
+
 def main():
     old = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {}
     DATA.mkdir(parents=True, exist_ok=True)
@@ -608,4 +650,10 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    finally:  # the long monthly history, also when the stocks could not be updated
+        try:
+            update_long()
+        except Exception as e:  # noqa: BLE001
+            print(f"warning: SOX monthly history: {e}"[:200], file=sys.stderr)
