@@ -707,7 +707,7 @@ function soxCycles(m){
 const fmtV=v=>v>=1000?Math.round(v).toLocaleString():v>=100?v.toFixed(0):v>=10?v.toFixed(1):v.toFixed(2);
 function ymLab(d){return LANG==="en"?d.replace("-","/"):`${+d.slice(0,4)}/${+d.slice(5,7)}`}
 // one line chart over time; series [{k,c,pts:[{t,d,v}]}], marks [{i,type}] on the first series
-function lineChart(id,series,o){
+function semiLine(id,series,o){
   const el=$(id);const all=series.flatMap(s=>s.pts);if(!all.length){el.innerHTML="";el._geo=null;return null}
   const W=Math.max(300,el.clientWidth), H=Math.round(Math.min(o.log?300:240,W*(o.log?.7:.58)));
   const ML=6,MR=46,MT=o.log?18:10,MB=22,PW=W-ML-MR,PH=H-MT-MB;
@@ -749,7 +749,7 @@ function renderSpot(key,id){
    <div class="fact"><div class="l">${tr("sp4w")}</div><div class="v ${s.ch4==null?"":cls(s.ch4)}">${s.ch4==null?"—":pct(s.ch4)}</div></div>
    <div class="fact"><div class="l">${tr("spHigh")}</div><div class="v ${cls(s.fromHi)}">${pct(s.fromHi)}</div><div class="s">${tr("high")} $${fmtV(s.hi.v)}（${sday(s.hi.d)}）</div></div>
    <div class="fact"><div class="l">${tr("spSig")}</div><div class="v eq">${tr(s.sig)}</div></div>`;
-  const pick=lineChart(id+"chart",[{k:key,c:C.tqqq,pts:a,w:2}],{fmt:v=>"$"+tickFmt(v),aria:tr(id==="nand"?"nandTitle":"ddrTitle")});
+  const pick=semiLine(id+"chart",[{k:key,c:C.tqqq,pts:a,w:2}],{fmt:v=>"$"+tickFmt(v),aria:tr(id==="nand"?"nandTitle":"ddrTitle")});
   $(id+"read").innerHTML=`<div class="rrow"><b>${sday(pick[0].d)}</b><span>$<b>${fmtV(pick[0].v)}</b></span></div>`;
 }
 function sday(d){return LANG==="en"?d.slice(5).replace("-","/")+"/"+d.slice(2,4):`${+d.slice(5,7)}/${+d.slice(8,10)}`+(d.slice(0,4)!==String(new Date().getFullYear())?`（${d.slice(0,4)}）`:"")}
@@ -759,7 +759,7 @@ function renderSemi(){
   const m=SEMI.mon;
   if(m.length){
     const {cy}=soxCycles(m);const marks=[];cy.forEach(c=>{marks.push({i:c.top,type:"top"});if(c.bot!=null)marks.push({i:c.bot,type:"bot",open:c.open})});
-    const pick=lineChart("sxchart",[{k:"sox",c:C.tqqq,pts:m,w:1.8}],{log:true,marks,fmt:v=>tickFmt(v),aria:tr("soxLong")});
+    const pick=semiLine("sxchart",[{k:"sox",c:C.tqqq,pts:m,w:1.8}],{log:true,marks,fmt:v=>tickFmt(v),aria:tr("soxLong")});
     $("sxread").innerHTML=`<div class="rrow"><b>${ymLab(pick[0].d)}</b><span>SOX <b>${fmtV(pick[0].v)}</b></span></div>`;
     const mdiff=(a,b)=>(+m[b].d.slice(0,4)-+m[a].d.slice(0,4))*12+(+m[b].d.slice(5,7)-+m[a].d.slice(5,7));
     $("sxtable").innerHTML=`<thead><tr><th>${tr("cyTop")}</th><th>${tr("cyBot")}</th><th>${tr("cyFall")}</th><th>${tr("cyMonths")}</th></tr></thead><tbody>`+
@@ -768,7 +768,7 @@ function renderSemi(){
   renderSpot("nand_512gb_tlc_wafer_spot","nand");renderSpot("ddr4_8gb_1gx8_3200_spot","ddr");
   const G=[["H100","gpu_h100_usd_hr",C.tqqq],["H200","gpu_h200_usd_hr",C.qqq],["B200","gpu_b200_usd_hr",C.qld]].filter(g=>SEMI.spot[g[1]]);
   $("gpuleg").innerHTML=G.map(([n,,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join("");
-  if(G.length){const pick=lineChart("gpuchart",G.map(([n,k,c])=>({k,c,pts:SEMI.spot[k]})),{fmt:v=>"$"+tickFmt(v),aria:tr("gpuTitle")});
+  if(G.length){const pick=semiLine("gpuchart",G.map(([n,k,c])=>({k,c,pts:SEMI.spot[k]})),{fmt:v=>"$"+tickFmt(v),aria:tr("gpuTitle")});
     $("gpuread").innerHTML=`<div class="rrow"><b>${sday(pick[0].d)}</b>${G.map(([n],i)=>`<span>${n} $<b>${pick[i].v.toFixed(2)}</b></span>`).join("")}</div>`}
   $("semisrc").textContent=tr("semiSrc");
 }
@@ -807,7 +807,7 @@ async function liveQuotes(d){
 }
 // When a newer version of the app is published, reload to pick it up (the version is the
 // service worker's cache name; bump both together).
-const APP_VER="soxl-v7";
+const APP_VER="soxl-v8";
 async function newerApp(){
   try{const t=await(await fetch("sw.js?ts="+Date.now(),{cache:"no-store"})).text();const m=t.match(/CACHE = "([^"]+)"/);
     // at most one reload per new version, in case the page itself is still served from a cache
