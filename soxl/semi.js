@@ -10,12 +10,12 @@ const T={
   nandTitle:"NAND 512Gb TLC ウエハー",ddrTitle:"DDR4 8Gb 3200",spotSub:"スポット・ドル・週平均",gpuTitle:"GPU レンタル価格",gpuSub:"提示価格の中央値・ドル/時・週次",
   cyTop:"天井",cyBot:"底",cyFall:"下落",cyMonths:"期間",ongoing:"進行中",mo:n=>`${n}ヶ月`,
   spLast:"最新",sp4w:"4週前比",spHigh:"高値比",spSig:"シグナル",high:"高値",sigTop:"天井の可能性",sigBot:"底打ちの可能性",sigNone:"なし",
-  src:"出典：TrendForce（メモリ、毎週の平均、毎週木曜に更新）、GetDeploying（GPU、提供会社ごとの中央値、毎日更新、CC BY 4.0）",fail:"半導体価格を読み込めませんでした",loading:"読み込み中…"},
+  gpuWeek:d=>`最新 ${d}の週`,upd:"更新",src:"出典：TrendForce（メモリ、毎週の平均、毎週木曜に更新）、GetDeploying（GPU、提供会社ごとの中央値、毎日更新、CC BY 4.0）",fail:"半導体価格を読み込めませんでした",loading:"読み込み中…"},
  en:{soxLong:"SOX tops and bottoms",soxLongSub:"month-end close · log",soxNote:"On month-end closes, a top counts once the index falls 20% from it, a bottom once it rises 25% from it. The last row is still going",
   nandTitle:"NAND 512Gb TLC wafer",ddrTitle:"DDR4 8Gb 3200",spotSub:"spot · USD · weekly average",gpuTitle:"GPU rental prices",gpuSub:"median asking price · USD/hour",
   cyTop:"Top",cyBot:"Bottom",cyFall:"Fall",cyMonths:"Months",ongoing:"ongoing",mo:n=>`${n} mo`,
   spLast:"Latest",sp4w:"vs 4 weeks ago",spHigh:"vs high",spSig:"Signal",high:"high",sigTop:"possible top",sigBot:"possible bottom",sigNone:"none",
-  src:"Sources: TrendForce (memory, weekly average, updated Thursdays), GetDeploying (GPU, median of providers, updated daily, CC BY 4.0)",fail:"Could not load the chip prices",loading:"Loading…"}};
+  gpuWeek:d=>`Latest: week of ${d}`,upd:"updated",src:"Sources: TrendForce (memory, weekly average, updated Thursdays), GetDeploying (GPU, median of providers, updated daily, CC BY 4.0)",fail:"Could not load the chip prices",loading:"Loading…"}};
 const tr=(k,...a)=>{const v=T[lang()][k]??T.ja[k];return typeof v==="function"?v(...a):v};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pct=v=>(v>0?"+":v<0?"−":"")+Math.abs(v*100).toFixed(1)+"%";
@@ -53,6 +53,7 @@ const css=`
 #semi td{font-family:var(--f-tick);font-stretch:82%;font-size:14px;line-height:1.3}
 #semi td small{font-size:11px;color:var(--muted)}
 #semi .pos{color:var(--up)} #semi .neg{color:var(--down)}
+#semi .upd{font-size:11.5px;color:var(--muted);margin:0 2px 2px}
 #semi .note{font-size:11.5px;color:var(--muted);margin:8px 2px 0;line-height:1.7}`;
 
 let S=null, loading=false; const sel={};
@@ -68,7 +69,7 @@ function shell(el){
   <div class="panel"><h2><i class="h2t" data-s="ddrTitle"></i> <span data-s="spotSub"></span></h2>
     <div class="facts" id="ddrf"></div><div class="rd" id="ddrrd"></div><div class="ch" id="ddrch"></div></div>
   <div class="panel"><h2><i class="h2t" data-s="gpuTitle"></i> <span data-s="gpuSub"></span></h2>
-    <div class="lg" id="gpulg"></div><div class="rd" id="gpurd"></div><div class="ch" id="gpuch"></div><div class="note" data-s="src"></div></div>`;
+    <div class="lg" id="gpulg"></div><div class="upd" id="gpuupd"></div><div class="rd" id="gpurd"></div><div class="ch" id="gpuch"></div><div class="note" data-s="src"></div></div>`;
   ["sxch","nandch","ddrch","gpuch"].forEach(touch);
   // a tap outside the charts clears the picks
   let out=null;
@@ -101,7 +102,7 @@ async function load(){
       const s=g.series[n];if(s&&s.length>=4)spot[k]=s.map(([d,v])=>({t:Date.parse(d+"T00:00:00Z"),d,v}))});
     Object.values(spot).forEach(a=>a.sort((x,y)=>x.t-y.t));
     const mon=(a&&a.monthly||[]).map(([m,c])=>{const y=Math.floor(m/100),mo=m%100;return{t:Date.UTC(y,mo-1,15),d:`${y}-${String(mo).padStart(2,"0")}`,v:c}});
-    S={mon,spot,ok:!!(mon.length||Object.keys(spot).length)};
+    S={mon,spot,gpuAt:g&&g.updatedAt||null,ok:!!(mon.length||Object.keys(spot).length)};
   }finally{loading=false}
   render();
 }
@@ -176,6 +177,9 @@ function render(){
   }
   spot("nand_512gb_tlc_wafer_spot","nand","nandTitle");spot("ddr4_8gb_1gx8_3200_spot","ddr","ddrTitle");
   const G=[["H100","gpu_h100_usd_hr","var(--sa)"],["H200","gpu_h200_usd_hr","var(--sb)"],["B200","gpu_b200_usd_hr","var(--sc)"]].filter(g=>S.spot[g[1]]);
+  {const last=G.length?S.spot[G[0][1]].slice(-1)[0]:null;let at="";
+   if(S.gpuAt){const t=new Date(S.gpuAt);at=new Intl.DateTimeFormat(lang()==="en"?"en-US":"ja-JP",{timeZone:"Asia/Tokyo",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}).format(t)}
+   $("gpuupd").textContent=last?tr("gpuWeek",day(last.d))+(at?`　${tr("upd")} ${at}`:""):""}
   $("gpulg").innerHTML=G.map(([n,,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join("");
   if(G.length){const pk=line("gpuch",G.map(([,k,c])=>({c,pts:S.spot[k]})),{pre:"$",aria:tr("gpuTitle")});
     $("gpurd").innerHTML=`<b>${day(pk[0].d)}</b>`+G.map(([n],i)=>`<span>${n} $<b>${pk[i].v.toFixed(2)}</b></span>`).join("")}
