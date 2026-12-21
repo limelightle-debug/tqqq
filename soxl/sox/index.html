@@ -40,7 +40,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .avatar{width:42px;height:42px;border-radius:10px;flex:none;box-shadow:0 0 0 1px var(--line)}
 .brand{display:flex;align-items:center;gap:10px;min-width:0}
 [hidden]{display:none!important}
-body[data-view="chart"] .mapbox,body[data-view="weight"] #periods,body[data-view="weight"] #price,body[data-view="weight"] #hint,body[data-view="weight"] .maphead .legend,body[data-view="list"] #hint,body[data-view="list"] .maphead .legend{display:none}
+body[data-view="chart"] .mapbox,body[data-view="semi"] .mapbox,body[data-view="semi"] #periods,body[data-view="semi"] #price,body[data-view="weight"] #periods,body[data-view="weight"] #price,body[data-view="weight"] #hint,body[data-view="weight"] .maphead .legend,body[data-view="list"] #hint,body[data-view="list"] .maphead .legend{display:none}
 
 .bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);padding-block:12px 10px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
 .titlerow{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -307,6 +307,7 @@ body[data-view="list"] .maphead,body[data-view="weight"] .maphead{display:none} 
         <button type="button" data-v="chart" data-i18n="vChart">チャート</button>
         <button type="button" data-v="list" data-i18n="vList">騰落率</button>
         <button type="button" data-v="weight" data-i18n="vWeight">構成銘柄比率</button>
+        <button type="button" data-v="semi" data-i18n="vSemi">半導体</button>
       </div>
       <!-- under the tabs and fixed with them: the period applies to everything below, the index's change included -->
       <div class="seg" id="periods" role="group" aria-label="期間"></div>
@@ -380,6 +381,8 @@ body[data-view="list"] .maphead,body[data-view="weight"] .maphead{display:none} 
       <div class="readout" id="iread"></div>
       <div class="ichart" id="ichart"></div>
     </section>
+    <!-- 半導体 view: SOX tops and bottoms since 1994, memory and GPU prices (semi.js) -->
+    <div id="semi" hidden></div>
     <!-- related books: shown on the tabs whose content a book draws on -->
     <section class="panel books" id="bk-env" data-books="vix:14" hidden></section>
     <section class="panel books" id="bk-ret" data-books="anomaly:17:18" hidden></section>
@@ -393,12 +396,13 @@ body[data-view="list"] .maphead,body[data-view="weight"] .maphead{display:none} 
 
 <script src="../d3.min.js"></script>
 <script src="../books.js"></script>
+<script src="semi.js"></script>
 <script>
 /* ---------- language (日本語 / English) ---------- */
 let LANG=(()=>{try{const v=localStorage.getItem("lang");if(v==="ja"||v==="en")return v}catch(e){}return /^ja/i.test(navigator.language||"")?"ja":"en"})();
 const MONS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const I18N={
- ja:{tabChart:"チャート",tabDist:"分布",tabHold:"リターン",loading:"読み込み中…",loadingData:"データを読み込んでいます…",vMap:"ヒートマップ",vList:"騰落率",vWeight:"構成銘柄比率",vChart:"チャート",lTitle:"騰落率ランキング",lTop3:"上位3社",lBot3:"下位3社",lPeriod:p=>`期間：${p}`,back:"← 全体に戻る",wTitle:"半導体指数 構成銘柄比率",top20:"トップ20",allStocks:"全銘柄",rTitle:"時価総額の順位推移（月末）",y10:"10年",y5:"5年",y3:"3年",
+ ja:{tabChart:"チャート",tabDist:"分布",tabHold:"リターン",loading:"読み込み中…",loadingData:"データを読み込んでいます…",vMap:"ヒートマップ",vList:"騰落率",vWeight:"構成銘柄比率",vSemi:"半導体",vChart:"チャート",lTitle:"騰落率ランキング",lTop3:"上位3社",lBot3:"下位3社",lPeriod:p=>`期間：${p}`,back:"← 全体に戻る",wTitle:"半導体指数 構成銘柄比率",top20:"トップ20",allStocks:"全銘柄",rTitle:"時価総額の順位推移（月末）",y10:"10年",y5:"5年",y3:"3年",
   tfD:"日足",tfW:"週足",tfM:"月足",scLin:"通常",scLog:"対数",idxTitle:"SOX指数",candles:"ローソク足",contribTitle:"指数への寄与",contribSub:"期初ウェイト×騰落率（%pt）",secTitle:"分野",secSub:"タップで絞り込み",secAll:"全体",lordUp:"値上がり順",lordDn:"値下がり順",lab:"恐怖指数研究所",openTqqq:"TQQQ を開く",switchTo:"EN",
   d1:"1日",w1:"1週",w4:"1ヶ月",w13:"3ヶ月",w26:"6ヶ月",ytd:"年初来",w52:"1年",r3M:"3ヶ月",r6M:"6ヶ月",r1Y:"1年",r2Y:"2年",r5Y:"5年",r10Y:"10年",rALL:"全期間",
   cap:m=>m>=1e6?(m/1e6).toFixed(2)+"兆ドル":Math.round(m/100).toLocaleString()+"億ドル",updated:v=>`更新 ${v}`,open:"米国市場 取引中",closed:"米国市場 時間外",stale:"更新が遅れています",
@@ -409,7 +413,7 @@ const I18N={
   rSel:(t,ym,f,c,ym2,m)=>`<b>${t}</b>　${ym} ${f}位 → 現在 ${c}位${m!=null?`（${ym2}は${m}位）`:""}`,rankOf:ym=>`${ym}の順位`,newest:"最新",monthEnd:"月末",rNote:"↑↓は、その月から現在までの順位の変化です。",
   close:"閉じる",mcap:"時価総額",idxWeight:"指数ウェイト",contribP:p=>`寄与（${p}）`,startW:"期初ウェイト",finviz:t=>`Nasdaq.comで${t}を開く ↗`,showing:s=>`${s}を表示中`,
   hintMap:"面積＝指数ウェイト、色＝騰落率。タップで詳細",hintList:p=>`${p}の騰落率順。タップで詳細`,hintWeight:n=>`指数ウェイト：${n}。タップで詳細`,loadFail:"データを読み込めませんでした。通信状況を確認して、しばらくしてから開き直してください。",loadFailShort:"読み込みに失敗しました"},
- en:{tabChart:"Chart",tabDist:"Distribution",tabHold:"Returns",loading:"Loading…",loadingData:"Loading data…",vMap:"Heatmap",vList:"Returns",vWeight:"Index weights",vChart:"Chart",lTitle:"Return ranking",lTop3:"Top 3",lBot3:"Bottom 3",lPeriod:p=>`Period: ${p}`,back:"← Back to all",wTitle:"Semiconductor index weights",top20:"Top 20",allStocks:"All",rTitle:"Market-cap rank history (month-end)",y10:"10Y",y5:"5Y",y3:"3Y",
+ en:{tabChart:"Chart",tabDist:"Distribution",tabHold:"Returns",loading:"Loading…",loadingData:"Loading data…",vMap:"Heatmap",vList:"Returns",vWeight:"Index weights",vSemi:"Chips",vChart:"Chart",lTitle:"Return ranking",lTop3:"Top 3",lBot3:"Bottom 3",lPeriod:p=>`Period: ${p}`,back:"← Back to all",wTitle:"Semiconductor index weights",top20:"Top 20",allStocks:"All",rTitle:"Market-cap rank history (month-end)",y10:"10Y",y5:"5Y",y3:"3Y",
   tfD:"Daily",tfW:"Weekly",tfM:"Monthly",scLin:"Linear",scLog:"Log",idxTitle:"SOX index",candles:"Candles",contribTitle:"Contribution to the index",contribSub:"Start weight × return (pt)",secTitle:"Groups",secSub:"Tap to filter",secAll:"All",lordUp:"Best first",lordDn:"Worst first",lab:"Fear Index Research Institute",openTqqq:"Open TQQQ",switchTo:"日本語",
   d1:"1D",w1:"1W",w4:"1M",w13:"3M",w26:"6M",ytd:"YTD",w52:"1Y",r3M:"3M",r6M:"6M",r1Y:"1Y",r2Y:"2Y",r5Y:"5Y",r10Y:"10Y",rALL:"All",
   cap:m=>m>=1e6?"$"+(m/1e6).toFixed(2)+"T":"$"+(m/1e3).toFixed(m>=1e5?0:1)+"B",updated:v=>`Updated ${v}`,open:"US market open",closed:"US market closed",stale:"Update delayed",
@@ -443,7 +447,7 @@ const store={get(k,d){try{const v=localStorage.getItem("soxhm."+k);return v==nul
 const state={period:store.get("period","d1"),view:store.get("view","list"),wscope:store.get("wscope","20"),lorder:store.get("lorder","up"),rrange:store.get("rrange","10"),rsel:null,rmonth:null,zoom:null,ind:null,sel:null,
   itf:store.get("itf","d"),isc:store.get("isc","lin"),irange:{d:store.get("ir_d","6M"),w:store.get("ir_w","2Y"),m:store.get("ir_m","ALL")},ici:null};
 if(state.view==="rank")state.view="weight";  // the rank chart now lives in the weight view
-if(!["list","weight","chart"].includes(state.view))state.view="list";  // no heatmap
+if(!["list","weight","chart","semi"].includes(state.view))state.view="list";  // no heatmap
 if(!["10","5","3"].includes(state.rrange))state.rrange="10";
 let RH=null;
 if(!PLABEL[state.period])state.period="d1";
@@ -842,13 +846,13 @@ function renderDetail(){
 }
 function renderMapOrList(){
   const v=state.view;
-  $("map").hidden=v!=="map";$("bk-env").hidden=!(v==="map"||v==="weight");$("bk-ret").hidden=v!=="list";$("list").hidden=v!=="list";$("weights").hidden=v!=="weight";$("ranks").hidden=true;
+  $("map").hidden=v!=="map";$("bk-env").hidden=!(v==="map"||v==="weight");$("bk-ret").hidden=v!=="list";$("list").hidden=v!=="list";$("weights").hidden=v!=="weight";$("ranks").hidden=true;$("semi").hidden=v!=="semi";
   ["lgroup","conp"].forEach(id=>$(id).hidden=v!=="list");  // the returns view's panels
   document.body.dataset.view=v;  // the weights view shows the weights alone (no period, price block or hint)
   document.querySelector(".legend").style.visibility=v==="map"?"visible":"hidden";
-  $("hint").textContent=state.zoom?tr("showing",state.ind?indJa(state.ind):secJa(state.zoom)):({map:tr("hintMap"),list:tr("hintList",PLABEL[state.period]),weight:tr("hintWeight",weightNote()),chart:""})[v];
+  $("hint").textContent=state.zoom?tr("showing",state.ind?indJa(state.ind):secJa(state.zoom)):({map:tr("hintMap"),list:tr("hintList",PLABEL[state.period]),weight:tr("hintWeight",weightNote()),chart:"",semi:""})[v];
   renderIdx();
-  if(v==="map")renderMap();else if(v==="list")renderList();else if(v==="weight"){renderWeights()}
+  if(v==="map")renderMap();else if(v==="list")renderList();else if(v==="weight"){renderWeights()}else if(v==="semi"&&window.Semi)Semi.render();
 }
 function renderAll(){
   readColors();renderControls();

@@ -155,7 +155,6 @@ tr.hl td{background:var(--chip)}
         <button type="button" data-tab="chart" data-i18n="tabChart">チャート</button>
         <button type="button" data-tab="dist" data-i18n="tabDist">分布</button>
         <button type="button" data-tab="hold" data-i18n="tabHold">リターン</button>
-        <button type="button" data-tab="semi" data-i18n="tabSemi">半導体</button>
       </div>
     </div>
   </div>
@@ -246,36 +245,6 @@ tr.hl td{background:var(--chip)}
      <section class="panel books" data-books="vix:11:15 shippai"></section>
     </section>
 
-    <!-- tab 4: semiconductors: the SOX index's cycles and the spot prices -->
-    <section id="t-semi" hidden>
-      <div class="panel">
-        <h2><i class="h2t" data-i18n="soxLong">SOX 天井と底</i> <span data-i18n="soxLongSub">月末終値・対数</span></h2>
-        <div class="readout" id="sxread"></div>
-        <div class="chart" id="sxchart"></div>
-        <div class="tscroll"><table id="sxtable"></table></div>
-        <div class="note" data-i18n="soxNote">月末終値で、天井から20%以上下げたら天井、底から25%以上戻したら底と数える。最後の行は進行中</div>
-      </div>
-      <div class="panel">
-        <h2><i class="h2t" data-i18n="nandTitle">NAND 512Gb TLC ウエハー</i> <span data-i18n="spotSub">スポット・ドル・週平均</span></h2>
-        <div class="facts" id="nandfacts" style="margin-top:0"></div>
-        <div class="readout" id="nandread"></div>
-        <div class="chart" id="nandchart"></div>
-      </div>
-      <div class="panel">
-        <h2><i class="h2t" data-i18n="ddrTitle">DDR4 8Gb 3200</i> <span data-i18n="spotSub">スポット・ドル・週平均</span></h2>
-        <div class="facts" id="ddrfacts" style="margin-top:0"></div>
-        <div class="readout" id="ddrread"></div>
-        <div class="chart" id="ddrchart"></div>
-      </div>
-      <div class="panel">
-        <h2><i class="h2t" data-i18n="gpuTitle">GPU レンタル価格</i> <span data-i18n="gpuSub">提示価格の中央値・ドル/時</span></h2>
-        <div class="legend" id="gpuleg"></div>
-        <div class="readout" id="gpuread"></div>
-        <div class="chart" id="gpuchart"></div>
-        <div class="note" id="semisrc"></div>
-      </div>
-    </section>
-
     <div class="foot lab"><span class="labname"><img src="icons/lab.jpg" alt="" width="36" height="36"><span data-i18n="lab">恐怖指数研究所</span></span><a href="../" data-i18n="openNdx">TQQQ を開く</a></div>
   </div>
   <div class="empty" id="empty" data-i18n="loadingData">データを読み込んでいます…</div>
@@ -289,7 +258,7 @@ const $=id=>document.getElementById(id);
 let LANG=(()=>{try{const v=localStorage.getItem("lang");if(v==="ja"||v==="en")return v}catch(e){}return /^ja/i.test(navigator.language||"")?"ja":"en"})();
 const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const I18N={
- ja:{loading:"読み込み中…",loadingData:"データを読み込んでいます…",tabChart:"チャート",tabDist:"分布",tabHold:"リターン",tabSemi:"半導体",soxLong:"SOX 天井と底",soxLongSub:"月末終値・対数",soxNote:"月末終値で、天井から20%以上下げたら天井、底から25%以上戻したら底と数える。最後の行は進行中",nandTitle:"NAND 512Gb TLC ウエハー",ddrTitle:"DDR4 8Gb 3200",spotSub:"スポット・ドル・週平均",gpuTitle:"GPU レンタル価格",gpuSub:"提示価格の中央値・ドル/時",cyTop:"天井",cyBot:"底",cyFall:"下落",cyMonths:"期間",cyRise:"次の天井まで",ongoing:"進行中",mo:n=>`${n}ヶ月`,spLast:"最新",sp4w:"4週前比",spHigh:"高値比",spSig:"シグナル",sigTop:"天井の可能性",sigBot:"底打ちの可能性",sigNone:"なし",semiSrc:"出典：TrendForce（メモリ、毎週の平均）、Compute Terminal（GPU、毎週の提示価格の中央値）。毎週更新",semiFail:"半導体価格を読み込めませんでした",tfD:"日足",tfW:"週足",tfM:"月足",scLin:"通常",scLog:"対数",hmLH:"年安値 → 年高値",hmEE:"年末 → 年末",
+ ja:{loading:"読み込み中…",loadingData:"データを読み込んでいます…",tabChart:"チャート",tabDist:"分布",tabHold:"リターン",tfD:"日足",tfW:"週足",tfM:"月足",scLin:"通常",scLog:"対数",hmLH:"年安値 → 年高値",hmEE:"年末 → 年末",
   cmpTitle:"騰落率の比較",cmpSub:"終値・期間の始まりを0%",distTitle:"月次騰落率の分布",multTitle:"幾何平均から計算したリターン倍率",kellyTitle:"ケリー基準",expoTitle:"実効露出と成長率",avgMult:"平均倍率",cagrTitle:"年率（CAGR）",fromMult:"倍率から計算",dataAvgMult:"データ：平均倍率",dataCagr:"データ：年率（CAGR）",
   lab:"恐怖指数研究所",openNdx:"TQQQ を開く",switchTo:"EN",
   r3M:"3ヶ月",r6M:"6ヶ月",r1Y:"1年",r2Y:"2年",r5Y:"5年",r10Y:"10年",rALL:"全期間",x:"倍",updated:v=>`更新 ${v}`,open:"米国市場 取引中",closed:"米国市場 時間外",stale:"更新が遅れています",
@@ -300,7 +269,7 @@ const I18N={
   tqqqRatio:"SOXL比率",annGrowth:"年率成長",worstMonth:"最悪の月",half:"ハーフ",kelly:"ケリー",x3:"3倍",expoAria:"実効露出と年率成長",tqqqShort:"SOXL",
   fitName:"SOXL近似",yearsN:n=>`${n}年`,holdYears:"保有年数",fitCol:"近似",yearCol:"年",lhSub:"ある年の安値で買い、N年後の年の高値で売る",eeSub:"ある年の年末に買い、N年後の年末に売る",
   noData:"まだデータがありません。<br>GitHub の Actions で「Update TQQQ data」を一度実行すると表示されます（SOXLも同じワークフローで更新）。",loadFail:"データを読み込めませんでした。通信状況を確認して、右上の↻で再読み込みしてください。",noDataShort:"データなし"},
- en:{loading:"Loading…",loadingData:"Loading data…",tabChart:"Chart",tabDist:"Distribution",tabHold:"Returns",tabSemi:"Chips",soxLong:"SOX tops and bottoms",soxLongSub:"month-end close · log",soxNote:"On month-end closes, a top counts once the index falls 20% from it, a bottom once it rises 25% from it. The last row is still going",nandTitle:"NAND 512Gb TLC wafer",ddrTitle:"DDR4 8Gb 3200",spotSub:"spot · USD · weekly average",gpuTitle:"GPU rental prices",gpuSub:"median asking price · USD/hour",cyTop:"Top",cyBot:"Bottom",cyFall:"Fall",cyMonths:"Months",cyRise:"To next top",ongoing:"ongoing",mo:n=>`${n} mo`,spLast:"Latest",sp4w:"vs 4 weeks ago",spHigh:"vs high",spSig:"Signal",sigTop:"possible top",sigBot:"possible bottom",sigNone:"none",semiSrc:"Sources: TrendForce (memory, weekly average), Compute Terminal (GPU, weekly median asking price). Updated weekly",semiFail:"Could not load the chip prices",tfD:"Daily",tfW:"Weekly",tfM:"Monthly",scLin:"Linear",scLog:"Log",hmLH:"Year low → year high",hmEE:"Year end → year end",
+ en:{loading:"Loading…",loadingData:"Loading data…",tabChart:"Chart",tabDist:"Distribution",tabHold:"Returns",tfD:"Daily",tfW:"Weekly",tfM:"Monthly",scLin:"Linear",scLog:"Log",hmLH:"Year low → year high",hmEE:"Year end → year end",
   cmpTitle:"Performance comparison",cmpSub:"Closes, 0% at the start of the period",distTitle:"Distribution of monthly returns",multTitle:"Return multiples from the geometric mean",kellyTitle:"Kelly criterion",expoTitle:"Effective exposure and growth",avgMult:"Average multiple",cagrTitle:"Annual rate (CAGR)",fromMult:"From the multiples",dataAvgMult:"Data: average multiple",dataCagr:"Data: annual rate (CAGR)",
   lab:"Fear Index Research Institute",openNdx:"Open TQQQ",switchTo:"日本語",
   r3M:"3M",r6M:"6M",r1Y:"1Y",r2Y:"2Y",r5Y:"5Y",r10Y:"10Y",rALL:"All",x:"x",updated:v=>`Updated ${v}`,open:"US market open",closed:"US market closed",stale:"Update delayed",
@@ -326,8 +295,8 @@ const RANGES={d:[["3M","r3M",63],["6M","r6M",126],["1Y","r1Y",252],["2Y","r2Y",5
 const DEF_RANGE={d:"6M",w:"2Y",m:"ALL"};
 // the SOX page (sox/) links back here with ?tab=
 (()=>{const t=new URLSearchParams(location.search).get("tab");if(t)store.set("tab",t)})();
-const state={tab:store.get("tab","chart"),tf:store.get("tf","m"),sc:store.get("sc","lin"),range:{d:store.get("r_d",DEF_RANGE.d),w:store.get("r_w",DEF_RANGE.w),m:store.get("r_m",DEF_RANGE.m)},hm:store.get("hm","lh"),ci:null,di:null,hi:null,ki:null,pi:null,sel:{}};
-if(!["chart","dist","hold","semi"].includes(state.tab))state.tab="chart";
+const state={tab:store.get("tab","chart"),tf:store.get("tf","m"),sc:store.get("sc","lin"),range:{d:store.get("r_d",DEF_RANGE.d),w:store.get("r_w",DEF_RANGE.w),m:store.get("r_m",DEF_RANGE.m)},hm:store.get("hm","lh"),ci:null,di:null,hi:null,ki:null,pi:null};
+if(!["chart","dist","hold"].includes(state.tab))state.tab="chart";
 if(!RANGES[state.tf])state.tf="m";
 let D=null, DAYS=[], C={};
 
@@ -665,112 +634,15 @@ function renderControls(){
   renderRangeButtons();
 }
 function renderTab(){
-  ["chart","dist","hold","semi"].forEach(t=>$("t-"+t).hidden=state.tab!==t);
+  ["chart","dist","hold"].forEach(t=>$("t-"+t).hidden=state.tab!==t);
   if(D)renderPeers();
-  if(state.tab==="chart")renderCandles();else if(state.tab==="dist")renderDist();else if(state.tab==="semi")renderSemi();else renderHold();
+  if(state.tab==="chart")renderCandles();else if(state.tab==="dist")renderDist();else renderHold();
 }
 function renderAll(){
   readColors();renderControls();
   if(!D)return;
   $("app").hidden=false;$("empty").hidden=true;
   renderStatus();renderPrice();renderTab();
-}
-
-/* ---------- semiconductors: SOX cycles and spot prices ---------- */
-// SOX month-end closes since 1994 (data/sox_long.json, from the update workflow) and the weekly spot prices
-// kept by the paper (fear-index/data/semi/spot.csv, same site). Both load the first time this tab opens.
-let SEMI=null, semiLoading=false;
-async function loadSemi(){
-  if(semiLoading)return;semiLoading=true;
-  try{
-    const [a,b]=await Promise.all([fetch("data/sox_long.json?ts="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null),
-      fetch("../../fear-index/data/semi/spot.csv?ts="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"").catch(()=>"")]);
-    const spot={};
-    b.split(/\r?\n/).slice(1).forEach(line=>{const [d,k,v]=line.split(",");if(!d||!k||isNaN(+v))return;(spot[k]=spot[k]||[]).push({t:Date.parse(d+"T00:00:00Z"),d,v:+v})});
-    Object.values(spot).forEach(a=>a.sort((x,y)=>x.t-y.t));
-    const mon=(a&&a.monthly||[]).map(([m,c])=>{const y=Math.floor(m/100),mo=m%100;return{t:Date.UTC(y,mo-1,15),d:`${y}-${String(mo).padStart(2,"0")}`,v:c}});
-    SEMI={mon,spot,ok:!!(mon.length||Object.keys(spot).length)};
-  }finally{semiLoading=false}
-  if(state.tab==="semi")renderSemi();
-}
-// cycles on month-end closes: a top is confirmed by a 20% fall from it (a bear market), a bottom by a 25% rise from it
-function soxCycles(m){
-  const T=.20,U=.25,out=[];if(m.length<2)return{cy:out,open:null};
-  let up=true,hi=0,lo=0;
-  for(let i=1;i<m.length;i++){
-    if(up){if(m[i].v>m[hi].v)hi=i;if(m[i].v<=m[hi].v*(1-T)){out.push({top:hi});up=false;lo=i}}
-    else{if(m[i].v<m[lo].v)lo=i;if(m[i].v>=m[lo].v*(1+U)){out[out.length-1].bot=lo;up=true;hi=i}}
-  }
-  if(!up)out[out.length-1].bot=lo,out[out.length-1].open=true;
-  return{cy:out,lastHi:up?hi:null};
-}
-const fmtV=v=>v>=1000?Math.round(v).toLocaleString():v>=100?v.toFixed(0):v>=10?v.toFixed(1):v.toFixed(2);
-function ymLab(d){return LANG==="en"?d.replace("-","/"):`${+d.slice(0,4)}/${+d.slice(5,7)}`}
-// one line chart over time; series [{k,c,pts:[{t,d,v}]}], marks [{i,type}] on the first series
-function semiLine(id,series,o){
-  const el=$(id);const all=series.flatMap(s=>s.pts);if(!all.length){el.innerHTML="";el._geo=null;return null}
-  const W=Math.max(300,el.clientWidth), H=Math.round(Math.min(o.log?300:240,W*(o.log?.7:.58)));
-  const ML=6,MR=46,MT=o.log?18:10,MB=22,PW=W-ML-MR,PH=H-MT-MB;
-  const t0=d3.min(all,p=>p.t),t1=d3.max(all,p=>p.t),x=d3.scaleUtc().domain([t0,t1]).range([ML,ML+PW]);
-  const lo=d3.min(all,p=>p.v),hi=d3.max(all,p=>p.v);
-  const y=o.log?d3.scaleLog().domain([lo*.85,hi*1.18]).range([MT+PH,MT]):d3.scaleLinear().domain([Math.max(0,lo-(hi-lo)*.12),hi+(hi-lo)*.12]).nice(4).range([MT+PH,MT]);
-  const ticks=o.log?logTicks(y.domain()):y.ticks(4);
-  let g="";ticks.forEach(v=>{g+=`<line class="grid" x1="${ML}" x2="${ML+PW}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${ML+PW+6}" y="${y(v)+4}">${o.fmt?o.fmt(v):tickFmt(v)}</text>`});
-  const yrs=(t1-t0)/(365.25*864e5);
-  if(yrs>3){const step=yrs>20?5:yrs>8?2:1;for(let yy=new Date(t0).getUTCFullYear()+1;yy<=new Date(t1).getUTCFullYear();yy++)if(yy%step===0){const xx=x(Date.UTC(yy,0,1));g+=`<text class="ax" x="${xx}" y="${H-6}" text-anchor="middle">’${String(yy).slice(2)}</text>`}}
-  else{x.ticks(d3.utcMonth.every(yrs>1.5?3:1)).forEach(t=>{const dt=new Date(t);g+=`<text class="ax" x="${x(t)}" y="${H-6}" text-anchor="middle">${axMonth(dt.toISOString().slice(0,7))}</text>`})}
-  let p="";[...series].reverse().forEach(s=>{let d="";s.pts.forEach(q=>{d+=(d?"L":"M")+x(q.t).toFixed(1)+" "+y(q.v).toFixed(1)});p+=`<path d="${d}" fill="none" stroke="${s.c}" stroke-width="${s.w||1.8}" stroke-linejoin="round"/>`});
-  let mk="";(o.marks||[]).forEach(m=>{const q=series[0].pts[m.i];const xx=x(q.t),yy=y(q.v);
-    mk+=m.type==="top"?`<path d="M${xx-5} ${yy-11}h10l-5 7z" fill="${C.down}"/>`:`<path d="M${xx-5} ${yy+11}h10l-5 -7z" fill="${m.open?C.muted:C.up}"/>`});
-  // selection: the point nearest the chosen time on each series
-  const selT=state.sel[id];let xh="",pick=null;
-  if(selT!=null){pick=series.map(s=>{let b=null;s.pts.forEach(q=>{if(!b||Math.abs(q.t-selT)<Math.abs(b.t-selT))b=q});return b});
-    const xs=x(pick[0].t);xh=`<line class="xh" x1="${xs}" x2="${xs}" y1="${MT}" y2="${MT+PH}"/>`+series.map((s,i)=>pick[i]?`<circle cx="${x(pick[i].t)}" cy="${y(pick[i].v)}" r="3.5" fill="${s.c}" stroke="var(--panel)" stroke-width="1.5"/>`:"").join("")}
-  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.aria||"")}">${g}${p}${mk}${xh}<rect class="hit" x="${ML}" y="${MT}" width="${PW}" height="${PH}" fill="transparent"/></svg>`;
-  el._geo={ML,PW,n:1001,step:true,t0,t1};
-  return pick||series.map(s=>s.pts[s.pts.length-1]);
-}
-function spotFacts(a){
-  const n=a.length,last=a[n-1];let hi=0,lo=0;a.forEach((q,i)=>{if(q.v>=a[hi].v)hi=i;if(q.v<=a[lo].v)lo=i});
-  const ago=a.filter(q=>q.t<=last.t-27*864e5).pop();const wk=(x,y)=>(y.t-x.t)/(7*864e5);
-  // same signals as the paper's monthly check: no new high for 4+ weeks and 5% below it; or after a 10% fall,
-  // no new low for 4+ weeks and 5% above it
-  let sig="sigNone";
-  if(wk(a[hi],last)>=4&&last.v<=a[hi].v*.95)sig="sigTop";
-  const hiBeforeLo=a.slice(0,lo+1).reduce((m,q)=>Math.max(m,q.v),0);
-  if(a[lo].v<=hiBeforeLo*.9&&wk(a[lo],last)>=4&&last.v>=a[lo].v*1.05)sig="sigBot";
-  return{last,ch4:ago?last.v/ago.v-1:null,fromHi:last.v/a[hi].v-1,hi:a[hi],sig};
-}
-function renderSpot(key,id){
-  const a=SEMI.spot[key]||[];const f=$(id+"facts");
-  if(!a.length){f.innerHTML="";$(id+"read").innerHTML="";$(id+"chart").innerHTML="";return}
-  const s=spotFacts(a);
-  f.innerHTML=`<div class="fact"><div class="l">${tr("spLast")}</div><div class="v">$${fmtV(s.last.v)}</div><div class="s">${sday(s.last.d)}</div></div>
-   <div class="fact"><div class="l">${tr("sp4w")}</div><div class="v ${s.ch4==null?"":cls(s.ch4)}">${s.ch4==null?"—":pct(s.ch4)}</div></div>
-   <div class="fact"><div class="l">${tr("spHigh")}</div><div class="v ${cls(s.fromHi)}">${pct(s.fromHi)}</div><div class="s">${tr("high")} $${fmtV(s.hi.v)}（${sday(s.hi.d)}）</div></div>
-   <div class="fact"><div class="l">${tr("spSig")}</div><div class="v eq">${tr(s.sig)}</div></div>`;
-  const pick=semiLine(id+"chart",[{k:key,c:C.tqqq,pts:a,w:2}],{fmt:v=>"$"+tickFmt(v),aria:tr(id==="nand"?"nandTitle":"ddrTitle")});
-  $(id+"read").innerHTML=`<div class="rrow"><b>${sday(pick[0].d)}</b><span>$<b>${fmtV(pick[0].v)}</b></span></div>`;
-}
-function sday(d){return LANG==="en"?d.slice(5).replace("-","/")+"/"+d.slice(2,4):`${+d.slice(5,7)}/${+d.slice(8,10)}`+(d.slice(0,4)!==String(new Date().getFullYear())?`（${d.slice(0,4)}）`:"")}
-function renderSemi(){
-  if(!SEMI){$("sxread").textContent=tr("loading");loadSemi();return}
-  if(!SEMI.ok){$("sxread").textContent=tr("semiFail");return}
-  const m=SEMI.mon;
-  if(m.length){
-    const {cy}=soxCycles(m);const marks=[];cy.forEach(c=>{marks.push({i:c.top,type:"top"});if(c.bot!=null)marks.push({i:c.bot,type:"bot",open:c.open})});
-    const pick=semiLine("sxchart",[{k:"sox",c:C.tqqq,pts:m,w:1.8}],{log:true,marks,fmt:v=>tickFmt(v),aria:tr("soxLong")});
-    $("sxread").innerHTML=`<div class="rrow"><b>${ymLab(pick[0].d)}</b><span>SOX <b>${fmtV(pick[0].v)}</b></span></div>`;
-    const mdiff=(a,b)=>(+m[b].d.slice(0,4)-+m[a].d.slice(0,4))*12+(+m[b].d.slice(5,7)-+m[a].d.slice(5,7));
-    $("sxtable").innerHTML=`<thead><tr><th>${tr("cyTop")}</th><th>${tr("cyBot")}</th><th>${tr("cyFall")}</th><th>${tr("cyMonths")}</th></tr></thead><tbody>`+
-      cy.map(c=>{const t=m[c.top],b=m[c.bot];return`<tr><td>${ymLab(t.d)}<br><small>${fmtV(t.v)}</small></td><td>${ymLab(b.d)}${c.open?`<br><small>${tr("ongoing")}</small>`:`<br><small>${fmtV(b.v)}</small>`}</td><td class="neg">${pct(b.v/t.v-1)}</td><td>${tr("mo",mdiff(c.top,c.bot))}</td></tr>`}).reverse().join("")+`</tbody>`;
-  }else{$("sxread").textContent=tr("loading");$("sxchart").innerHTML="";$("sxtable").innerHTML=""}
-  renderSpot("nand_512gb_tlc_wafer_spot","nand");renderSpot("ddr4_8gb_1gx8_3200_spot","ddr");
-  const G=[["H100","gpu_h100_usd_hr",C.tqqq],["H200","gpu_h200_usd_hr",C.qqq],["B200","gpu_b200_usd_hr",C.qld]].filter(g=>SEMI.spot[g[1]]);
-  $("gpuleg").innerHTML=G.map(([n,,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join("");
-  if(G.length){const pick=semiLine("gpuchart",G.map(([n,k,c])=>({k,c,pts:SEMI.spot[k]})),{fmt:v=>"$"+tickFmt(v),aria:tr("gpuTitle")});
-    $("gpuread").innerHTML=`<div class="rrow"><b>${sday(pick[0].d)}</b>${G.map(([n],i)=>`<span>${n} $<b>${pick[i].v.toFixed(2)}</b></span>`).join("")}</div>`}
-  $("semisrc").textContent=tr("semiSrc");
 }
 
 /* ---------- load ---------- */
@@ -807,7 +679,7 @@ async function liveQuotes(d){
 }
 // When a newer version of the app is published, reload to pick it up (the version is the
 // service worker's cache name; bump both together).
-const APP_VER="soxl-v8";
+const APP_VER="soxl-v9";
 async function newerApp(){
   try{const t=await(await fetch("sw.js?ts="+Date.now(),{cache:"no-store"})).text();const m=t.match(/CACHE = "([^"]+)"/);
     // at most one reload per new version, in case the page itself is still served from a cache
@@ -868,7 +740,6 @@ scrub($("pchart"),i=>{if(i!==state.pi){state.pi=i;renderCandles()}},()=>{state.p
 scrub($("kchart"),i=>{if(i!==state.ki){state.ki=i;renderDist()}},()=>{state.ki=null;renderDist()});
 scrub($("hchart1"),i=>{if(i!==state.hi){state.hi=i;renderHold()}},()=>{state.hi=null;renderHold()});
 scrub($("hchart2"),i=>{if(i!==state.hi){state.hi=i;renderHold()}},()=>{state.hi=null;renderHold()});
-["sxchart","nandchart","ddrchart","gpuchart"].forEach(id=>scrub($(id),i=>{const g=$(id)._geo;if(!g)return;state.sel[id]=g.t0+(g.t1-g.t0)*i/1000;renderSemi()},()=>{delete state.sel[id];renderSemi()}));
 // a tap outside the charts clears the selection (a swipe to scroll does not)
 let tapOut=null;
 document.addEventListener("pointerdown",e=>{tapOut=e.target.closest(".chart")?null:{x:e.clientX,y:e.clientY,id:e.pointerId}},true);
@@ -876,8 +747,8 @@ document.addEventListener("pointercancel",()=>{tapOut=null},true);
 document.addEventListener("pointerup",e=>{
   const t=tapOut;tapOut=null;
   if(!t||e.pointerId!==t.id||Math.hypot(e.clientX-t.x,e.clientY-t.y)>=10)return;
-  if(state.ci==null&&state.di==null&&state.hi==null&&state.ki==null&&state.pi==null&&!Object.keys(state.sel).length)return;
-  state.ci=state.di=state.hi=state.ki=state.pi=null;state.sel={};
+  if(state.ci==null&&state.di==null&&state.hi==null&&state.ki==null&&state.pi==null)return;
+  state.ci=state.di=state.hi=state.ki=state.pi=null;
   if(D)renderTab();
 },true);
 let rt;new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(()=>{if(D)renderTab()},80)}).observe($("app"));
