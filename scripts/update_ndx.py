@@ -404,10 +404,21 @@ def main():
     kept.update({s["t"]: {"sec": s.get("sec", ""), "ind": s.get("ind", "")} for s in old.get("stocks") or [] if s.get("sec")})
     now = datetime.now(NY)
     weights, names = old.get("weights"), {}
-    if not weights or weights.get("fetched") != str(now.date()):
+    # once a day, and again (at most hourly) while the holdings predate the last finished session, so that
+    # a reconstitution (new stocks join before the open) shows as soon as Invesco publishes the new list
+    last_close = now.date() if now.hour >= 16 else now.date() - timedelta(days=1)
+    while last_close.weekday() >= 5:
+        last_close -= timedelta(days=1)
+    stale = bool(weights) and (weights.get("asOf") or "") < str(last_close)
+    tried = weights.get("tried") if weights else None
+    retry = stale and (not tried or (now - datetime.fromisoformat(tried)).total_seconds() >= 3300)
+    if not weights or weights.get("fetched") != str(now.date()) or retry:
+        if weights:
+            weights["tried"] = now.isoformat(timespec="seconds")
         try:
             weights, names = fetch_holdings()
             weights["fetched"] = str(now.date())
+            weights["tried"] = now.isoformat(timespec="seconds")
         except Exception as e:  # keep the last known weights if Invesco is unavailable
             print(f"warning: {e}; keeping previous weights", file=sys.stderr)
     if not weights:
