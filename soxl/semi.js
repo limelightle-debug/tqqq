@@ -38,7 +38,7 @@ const css=`
 #semi .ax{font-family:var(--f-tick);font-stretch:82%;font-size:11px;fill:var(--muted)}
 #semi .gr{stroke:var(--line);stroke-width:1}
 #semi .xh{stroke:var(--ink2);stroke-width:1;stroke-dasharray:3 3}
-#semi .facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+#semi .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 #semi .fact{background:var(--panel);padding:10px 12px;min-width:0}
 #semi .fact .l{font-size:11.5px;color:var(--muted);letter-spacing:.03em}
 #semi .fact .v{font-family:var(--f-tick);font-stretch:82%;font-weight:700;font-size:22px;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -152,8 +152,7 @@ function spot(key,id,title){
   const f=facts(a);
   $(id+"f").innerHTML=`<div class="fact"><div class="l">${tr("spLast")}</div><div class="v">$${fmtV(f.last.v)}</div><div class="s">${day(f.last.d)}</div></div>
    <div class="fact"><div class="l">${tr("sp4w")}</div><div class="v ${f.ch4==null?"":cls(f.ch4)}">${f.ch4==null?"—":pct(f.ch4)}</div></div>
-   <div class="fact"><div class="l">${tr("spHigh")}</div><div class="v ${cls(f.fromHi)}">${pct(f.fromHi)}</div><div class="s">${tr("high")} $${fmtV(f.hi.v)}（${day(f.hi.d)}）</div></div>
-   <div class="fact"><div class="l">${tr("spSig")}</div><div class="v tx">${tr(f.sig)}</div></div>`;
+   <div class="fact"><div class="l">${tr("spHigh")}</div><div class="v ${cls(f.fromHi)}">${pct(f.fromHi)}</div><div class="s">$${fmtV(f.hi.v)}（${day(f.hi.d)}）</div></div>`;
   const pk=line(id+"ch",[{c:"var(--sa)",pts:a,w:2}],{pre:"$",aria:tr(title)});
   $(id+"rd").innerHTML=`<b>${day(pk[0].d)}</b><span>$<b>${fmtV(pk[0].v)}</b></span>`;
 }
