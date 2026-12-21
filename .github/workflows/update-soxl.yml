@@ -31,6 +31,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           timeout 420 python scripts/update_soxl.py || echo "soxl update failed; trying again next time"
           timeout 600 python scripts/update_sox.py || echo "sox update failed; trying again next time"
+          timeout 120 python scripts/update_gpu.py || echo "gpu update failed; trying again next time"
           git add soxl/data/
           if ! git diff --cached --quiet; then
             git commit -q -m "data: update SOXL"

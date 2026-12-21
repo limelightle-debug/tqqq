@@ -7,15 +7,15 @@ const W_=window, $=id=>document.getElementById(id);
 const lang=()=>(typeof LANG!=="undefined"&&LANG==="en")?"en":"ja";
 const T={
  ja:{soxLong:"SOX 天井と底",soxLongSub:"月末終値・対数",soxNote:"月末終値で、天井から20%以上下げたら天井、底から25%以上戻したら底と数える。最後の行は進行中",
-  nandTitle:"NAND 512Gb TLC ウエハー",ddrTitle:"DDR4 8Gb 3200",spotSub:"スポット・ドル・週平均",gpuTitle:"GPU レンタル価格",gpuSub:"提示価格の中央値・ドル/時",
+  nandTitle:"NAND 512Gb TLC ウエハー",ddrTitle:"DDR4 8Gb 3200",spotSub:"スポット・ドル・週平均",gpuTitle:"GPU レンタル価格",gpuSub:"提示価格の中央値・ドル/時・週次",
   cyTop:"天井",cyBot:"底",cyFall:"下落",cyMonths:"期間",ongoing:"進行中",mo:n=>`${n}ヶ月`,
   spLast:"最新",sp4w:"4週前比",spHigh:"高値比",spSig:"シグナル",high:"高値",sigTop:"天井の可能性",sigBot:"底打ちの可能性",sigNone:"なし",
-  src:"出典：TrendForce（メモリ、毎週の平均）、Compute Terminal（GPU、毎週の提示価格の中央値）。毎週更新",fail:"半導体価格を読み込めませんでした",loading:"読み込み中…"},
+  src:"出典：TrendForce（メモリ、毎週の平均、毎週木曜に更新）、GetDeploying（GPU、提供会社ごとの中央値、毎日更新、CC BY 4.0）",fail:"半導体価格を読み込めませんでした",loading:"読み込み中…"},
  en:{soxLong:"SOX tops and bottoms",soxLongSub:"month-end close · log",soxNote:"On month-end closes, a top counts once the index falls 20% from it, a bottom once it rises 25% from it. The last row is still going",
   nandTitle:"NAND 512Gb TLC wafer",ddrTitle:"DDR4 8Gb 3200",spotSub:"spot · USD · weekly average",gpuTitle:"GPU rental prices",gpuSub:"median asking price · USD/hour",
   cyTop:"Top",cyBot:"Bottom",cyFall:"Fall",cyMonths:"Months",ongoing:"ongoing",mo:n=>`${n} mo`,
   spLast:"Latest",sp4w:"vs 4 weeks ago",spHigh:"vs high",spSig:"Signal",high:"high",sigTop:"possible top",sigBot:"possible bottom",sigNone:"none",
-  src:"Sources: TrendForce (memory, weekly average), Compute Terminal (GPU, weekly median asking price). Updated weekly",fail:"Could not load the chip prices",loading:"Loading…"}};
+  src:"Sources: TrendForce (memory, weekly average, updated Thursdays), GetDeploying (GPU, median of providers, updated daily, CC BY 4.0)",fail:"Could not load the chip prices",loading:"Loading…"}};
 const tr=(k,...a)=>{const v=T[lang()][k]??T.ja[k];return typeof v==="function"?v(...a):v};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pct=v=>(v>0?"+":v<0?"−":"")+Math.abs(v*100).toFixed(1)+"%";
@@ -91,10 +91,14 @@ function touch(id){
 async function load(){
   if(loading)return;loading=true;
   try{
-    const [a,b]=await Promise.all([fetch("data/sox_long.json?ts="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null),
-      fetch("../../fear-index/data/semi/spot.csv?ts="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"").catch(()=>"")]);
+    const [a,b,g]=await Promise.all([fetch("data/sox_long.json?ts="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null),
+      fetch("../../fear-index/data/semi/spot.csv?ts="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"").catch(()=>""),
+      fetch("data/gpu.json?ts="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)]);
     const spot={};
     b.split(/\r?\n/).slice(1).forEach(l=>{const [d,k,v]=l.split(",");if(!d||!k||isNaN(+v))return;(spot[k]=spot[k]||[]).push({t:Date.parse(d+"T00:00:00Z"),d,v:+v})});
+    // GPU: GetDeploying's open dataset (data/gpu.json, refreshed by the update workflow) when it is there
+    if(g&&g.series)[["H100","gpu_h100_usd_hr"],["H200","gpu_h200_usd_hr"],["B200","gpu_b200_usd_hr"]].forEach(([n,k])=>{
+      const s=g.series[n];if(s&&s.length>=4)spot[k]=s.map(([d,v])=>({t:Date.parse(d+"T00:00:00Z"),d,v}))});
     Object.values(spot).forEach(a=>a.sort((x,y)=>x.t-y.t));
     const mon=(a&&a.monthly||[]).map(([m,c])=>{const y=Math.floor(m/100),mo=m%100;return{t:Date.UTC(y,mo-1,15),d:`${y}-${String(mo).padStart(2,"0")}`,v:c}});
     S={mon,spot,ok:!!(mon.length||Object.keys(spot).length)};
