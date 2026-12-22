@@ -1,1 +1,1 @@
-{"ok": false, "error": "RuntimeError: CNBC bars TQQQ: none; keys ['requestDetails', 'status', 'statusMessage']", "at": "2026-12-22T16:08:12Z"}
+{"ok": false, "error": "RuntimeError: CNBC bars TQQQ: none; keys ['requestDetails', 'status', 'statusMessage']", "at": "2026-12-22T16:37:51Z"}
