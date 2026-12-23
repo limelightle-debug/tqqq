@@ -102,9 +102,12 @@ async function load(){
       const s=g.series[n];if(s&&s.length>=4)spot[k]=s.map(([d,v])=>({t:Date.parse(d+"T00:00:00Z"),d,v}))});
     Object.values(spot).forEach(a=>a.sort((x,y)=>x.t-y.t));
     // the price charts show the last two years
-    Object.keys(spot).forEach(k=>{const a=spot[k],from=a[a.length-1].t-731*864e5;spot[k]=a.filter(q=>q.t>=from)});
+    // and share one time axis: two years back from the newest point of any series
+    const end=Math.max(...Object.values(spot).map(a=>a[a.length-1].t)),from=end-731*864e5;
+    Object.keys(spot).forEach(k=>{spot[k]=spot[k].filter(q=>q.t>=from)});
+    var span=Object.keys(spot).length?[from,end]:null;
     const mon=(a&&a.monthly||[]).map(([m,c])=>{const y=Math.floor(m/100),mo=m%100;return{t:Date.UTC(y,mo-1,15),d:`${y}-${String(mo).padStart(2,"0")}`,v:c}});
-    S={mon,spot,gpuAt:g&&g.updatedAt||null,ok:!!(mon.length||Object.keys(spot).length)};
+    S={mon,spot,span,gpuAt:g&&g.updatedAt||null,ok:!!(mon.length||Object.keys(spot).length)};
   }finally{loading=false}
   render();
 }
@@ -126,7 +129,7 @@ function line(id,series,o){
   const el=$(id),all=series.flatMap(s=>s.pts);if(!all.length){el.innerHTML="";el._g=null;return null}
   const W=Math.max(300,el.clientWidth),H=Math.round(Math.min(o.log?300:240,W*(o.log?.7:.58)));
   const ML=6,MR=46,MT=o.log?18:10,MB=22,PW=W-ML-MR,PH=H-MT-MB;
-  const t0=d3.min(all,p=>p.t),t1=d3.max(all,p=>p.t),x=d3.scaleUtc().domain([t0,t1]).range([ML,ML+PW]);
+  const t0=o.span?o.span[0]:d3.min(all,p=>p.t),t1=o.span?o.span[1]:d3.max(all,p=>p.t),x=d3.scaleUtc().domain([t0,t1]).range([ML,ML+PW]);
   const lo=d3.min(all,p=>p.v),hi=d3.max(all,p=>p.v);
   const y=o.log?d3.scaleLog().domain([lo*.85,hi*1.18]).range([MT+PH,MT]):d3.scaleLinear().domain([Math.max(0,lo-(hi-lo)*.12),hi+(hi-lo)*.12]).nice(4).range([MT+PH,MT]);
   let g="";(o.log?logTicks(y.domain()):y.ticks(4)).forEach(v=>{g+=`<line class="gr" x1="${ML}" x2="${ML+PW}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${ML+PW+6}" y="${y(v)+4}">${(o.pre||"")+tickFmt(v)}</text>`});
@@ -160,7 +163,7 @@ function spot(key,id,title){
   $(id+"f").innerHTML=`<div class="fact"><div class="l">${tr("spLast")}</div><div class="v">$${fmtV(f.last.v)}</div><div class="s">${day(f.last.d)}</div></div>
    <div class="fact"><div class="l">${tr("sp4w")}</div><div class="v ${f.ch4==null?"":cls(f.ch4)}">${f.ch4==null?"—":pct(f.ch4)}</div></div>
    <div class="fact"><div class="l">${tr("spHigh")}</div><div class="v ${cls(f.fromHi)}">${pct(f.fromHi)}</div><div class="s">$${fmtV(f.hi.v)}（${day(f.hi.d)}）</div></div>`;
-  const pk=line(id+"ch",[{c:"var(--sa)",pts:a,w:2}],{pre:"$",aria:tr(title)});
+  const pk=line(id+"ch",[{c:"var(--sa)",pts:a,w:2}],{pre:"$",span:S.span,aria:tr(title)});
   $(id+"rd").innerHTML=`<b>${day(pk[0].d)}</b><span>$<b>${fmtV(pk[0].v)}</b></span>`;
 }
 function render(){
@@ -183,7 +186,7 @@ function render(){
    if(S.gpuAt){const t=new Date(S.gpuAt);at=new Intl.DateTimeFormat(lang()==="en"?"en-US":"ja-JP",{timeZone:"Asia/Tokyo",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}).format(t)}
    $("gpuupd").textContent=last?tr("gpuWeek",day(last.d))+(at?`　${tr("upd")} ${at}`:""):""}
   $("gpulg").innerHTML=G.map(([n,,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join("");
-  if(G.length){const pk=line("gpuch",G.map(([,k,c])=>({c,pts:S.spot[k]})),{pre:"$",aria:tr("gpuTitle")});
+  if(G.length){const pk=line("gpuch",G.map(([,k,c])=>({c,pts:S.spot[k]})),{pre:"$",span:S.span,aria:tr("gpuTitle")});
     $("gpurd").innerHTML=`<b>${day(pk[0].d)}</b>`+G.map(([n],i)=>`<span>${n} $<b>${pk[i].v.toFixed(2)}</b></span>`).join("")}
 }
 let rt;W_.addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(render,120)});
