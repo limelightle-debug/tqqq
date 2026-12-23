@@ -9,7 +9,7 @@ import csv
 import io
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import requests
@@ -17,7 +17,7 @@ import requests
 OUT = Path(__file__).resolve().parent.parent / "soxl" / "data" / "gpu.json"
 URL = "https://getdeploying.com/dataset/gpu-prices/{}.csv"
 GPUS = {"H100": "nvidia-h100", "H200": "nvidia-h200", "B200": "nvidia-b200"}
-START = "2026-01-01"
+START = str(datetime.now(timezone.utc).date() - timedelta(days=745))  # the view shows two years
 
 
 def weekly(slug):

@@ -101,6 +101,8 @@ async function load(){
     if(g&&g.series)[["H100","gpu_h100_usd_hr"],["H200","gpu_h200_usd_hr"],["B200","gpu_b200_usd_hr"]].forEach(([n,k])=>{
       const s=g.series[n];if(s&&s.length>=4)spot[k]=s.map(([d,v])=>({t:Date.parse(d+"T00:00:00Z"),d,v}))});
     Object.values(spot).forEach(a=>a.sort((x,y)=>x.t-y.t));
+    // the price charts show the last two years
+    Object.keys(spot).forEach(k=>{const a=spot[k],from=a[a.length-1].t-731*864e5;spot[k]=a.filter(q=>q.t>=from)});
     const mon=(a&&a.monthly||[]).map(([m,c])=>{const y=Math.floor(m/100),mo=m%100;return{t:Date.UTC(y,mo-1,15),d:`${y}-${String(mo).padStart(2,"0")}`,v:c}});
     S={mon,spot,gpuAt:g&&g.updatedAt||null,ok:!!(mon.length||Object.keys(spot).length)};
   }finally{loading=false}
