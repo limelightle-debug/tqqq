@@ -397,6 +397,14 @@ def update():
         for s in PEERS:
             if quote_day(quotes[s].get("time")) == qd and qd > last_hist[s]:
                 closes[s][qd] = quotes[s]["price"]
+    # The yearly figures of the comparison ETF follow the stored closes too: a close taken from a quote (the last
+    # session of a year, before the official daily row is out) must count as that year's end.
+    for s in PEERS:
+        for d, c in sorted(closes[s].items()):
+            e = years[s].get(str(d // 10000))
+            if e and d > e["last"]:
+                e["end"], e["last"] = c, d
+                e["lo"], e["hi"] = min(e["lo"], c), max(e["hi"], c)
 
     def cl(sym, d):
         v = closes[sym].get(d)
